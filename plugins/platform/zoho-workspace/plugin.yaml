@@ -1,0 +1,36 @@
+key: zoho-workspace
+name: Zoho Workspace
+kind: platform
+summary: Directory accounts, role assignments, MFA state and audit logs
+version: 0.1.0
+protocol: 1
+homepage: https://github.com/vayux-systems/sampati-plugins-zoho
+entrypoint: main.py
+methods: [describe, collect]
+sources:
+  - zoho.user
+  - zoho.role
+  - zoho.audit_log
+inputs:
+  - name: organisation
+    label: Organisation / domain name
+    secret: false
+    hint: The Zoho organisation (e.g. vayux.systems)
+  - name: client_id
+    label: OAuth client ID
+    secret: true
+    hint: From Zoho Developer Console; scope must include ZohoDirectory.read
+  - name: client_secret
+    label: OAuth client secret
+    secret: true
+  - name: refresh_token
+    label: Refresh token
+    secret: true
+    hint: Obtained once by the admin during onboarding; the plugin uses it to get an access token
+capabilities:
+  outbound: true
+  credentials: true
+  writes: false
+data_scope: >-
+  Directory accounts, role assignments, MFA state and audit logs. Mail, Drive
+  documents and CRM records are never fetched.
