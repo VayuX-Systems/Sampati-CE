@@ -35,12 +35,17 @@ cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals
 cargo run --bin sampati-ce -- export-openapi --out ../docs/openapi.json
 ```
 
-## Two-Container Docker Stack
+## One-Command Installer, Docker & Native Mode
 
-`docker-compose.yml` runs only `core` (`sampati-ce` binary + Node 22 slim for JS/TS plugins) and `frontend` (Next.js standalone), persisting SQLite and uploaded blobs in `sampati_data` and UI-installed/marketplace plugins in `sampati_plugins`. Zero external database containers run or accept inbound connections.
+[`scripts/install.sh`](../../scripts/install.sh) provides an interactive terminal wizard (and `--yes` scripted mode) supporting both:
+- **Docker mode:** Prebuilt multi-arch GHCR images via [`compose.prod.yml`](../../compose.prod.yml) (or local build via [`docker-compose.yml`](../../docker-compose.yml)) with optional Caddy automatic Let's Encrypt HTTPS (`--profile https`).
+- **Direct native mode:** Compiles `sampati-ce` + Next.js `.next/standalone`, generates `.env` (`chmod 600`) with fresh random AES-256-GCM and JWT keys, installs `sampati-ctl` (`start`, `stop`, `restart`, `status`, `logs`, `backup`, `rotate-keys`), and optionally registers `sampati.service` (`systemd`).
+
+Frontend API requests use same-origin `/v1/*` proxied at runtime ([`frontend/src/app/v1/[...path]/route.ts`](../../frontend/src/app/v1/%5B...path%5D/route.ts)) to `SAMPATI_INTERNAL_API_URL`, so prebuilt Docker images work on any IP, hostname, or HTTPS domain without rebuilding.
 
 ```bash
+# Quick manual local Docker build
 cp .env.example .env
-# Populate SAMPATI_ENCRYPTION_KEYS and SAMPATI_JWT_SECRET
+# Set SAMPATI_ENV=production and populate SAMPATI_ENCRYPTION_KEYS & SAMPATI_JWT_SECRET
 docker compose up --build -d
 ```

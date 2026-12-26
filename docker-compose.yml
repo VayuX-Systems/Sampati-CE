@@ -25,7 +25,7 @@ services:
       - sampati_data:/app/data
       - sampati_plugins:/app/plugins
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${SAMPATI_API_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
@@ -37,17 +37,31 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     depends_on:
       core:
         condition: service_healthy
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      SAMPATI_INTERNAL_API_URL: http://core:8000
     ports:
-      - "3000:3000"
+      - "${SAMPATI_WEB_LISTEN:-3000}:3000"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    command: ["caddy", "reverse-proxy", "--from", "${SAMPATI_DOMAIN:-localhost}", "--to", "frontend:3000"]
+    volumes:
+      - sampati_caddy_data:/data
+      - sampati_caddy_config:/config
     restart: unless-stopped
 
 volumes:
   sampati_data:
   sampati_plugins:
+  sampati_caddy_data:
+  sampati_caddy_config:

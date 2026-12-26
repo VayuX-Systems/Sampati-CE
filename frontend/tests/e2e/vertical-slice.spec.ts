@@ -149,6 +149,7 @@ test("production UI/UX full pilot slice: setup -> marketplace -> archive & yaml 
     await expect(page.getByText(/Community & Independent Plugins \(AS-IS\)/i)).toBeVisible();
 
     // Test Unverified Marketplace confirmation warning flow if a Marketplace test listing exists
+    let installedUnverified = false;
     const unverifiedBtn = page.getByRole("button", { name: /Install Unverified/i }).first();
     if (await unverifiedBtn.isVisible().catch(() => false)) {
       await expect(page.getByText(/Not yet reviewed by Sampati maintainers/i).first()).toBeVisible();
@@ -157,6 +158,7 @@ test("production UI/UX full pilot slice: setup -> marketplace -> archive & yaml 
       await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Install Unverified Plugin" }).click();
       await expect(page.getByText(/Installed unverified community plugin/i)).toBeVisible();
+      installedUnverified = true;
     }
 
     // Install Platform Plugin Archive (.tgz)
@@ -225,10 +227,14 @@ requires_evidence_types:
     await page.getByRole("button", { name: "Queue" }).first().click();
     await expect(page.getByText(/Queued background collection job/i).first()).toBeVisible();
 
-    // Overview verifies deterministic posture: 1/1 passing for PILOT-SEC, 50% overall with unattested COMM-UNV control
+    // Overview verifies deterministic posture: 1/1 passing for PILOT-SEC
     await page.getByRole("link", { name: "Overview", exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("img", { name: /Overall posture: 50\.0%/i })).toBeVisible();
+    await expect(
+      page.getByRole("img", {
+        name: installedUnverified ? /Overall posture: 50\.0%/i : /Overall posture: 100\.0%/i,
+      })
+    ).toBeVisible();
     await expect(page.getByText(/1\/1 passing/i).first()).toBeVisible();
 
     // Controls page & AI mapping

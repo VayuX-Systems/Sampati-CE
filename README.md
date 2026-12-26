@@ -42,20 +42,40 @@ flowchart LR
 
 ---
 
-## One-Command Self-Host (Docker Compose)
+## One-Command Self-Host (Docker or Direct Native Install)
 
-Two self-contained services (`core` + `frontend`) with zero external database dependencies:
+Install interactively with automatic **AES-256-GCM & JWT secret generation**, terminal `.env` configuration, and choice of **Docker** (prebuilt GHCR images or local build, plus optional Caddy automatic HTTPS) or **Direct Native Build** (`sampati-ce` + Next.js + `sampati-ctl`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VayuX-Systems/sampati/main/scripts/install.sh | bash
+```
+
+Or from a cloned repository:
+
+```bash
+./scripts/install.sh
+# Non-interactive flags are also supported, e.g.:
+# ./scripts/install.sh --mode docker --source pull --yes
+# ./scripts/install.sh --mode native --dir /opt/sampati --yes
+```
+
+<details>
+<summary>Manual Docker Compose Setup (without installer)</summary>
 
 ```bash
 cp .env.example .env
-# Replace SAMPATI_ENCRYPTION_KEYS and SAMPATI_JWT_SECRET in .env:
+# Set SAMPATI_ENV=production and replace SAMPATI_ENCRYPTION_KEYS & SAMPATI_JWT_SECRET:
 openssl rand -base64 32
 openssl rand -base64 48
 
 docker compose up --build -d
 ```
 
-Open `http://localhost:3000` to complete **First-Run Setup** (initialize your organization and admin account on a completely clean production database — zero preloaded demo plugins or fake data), then install platform or compliance plugins directly from the **Plugins** page via the verified Marketplace, `.tar.gz`/`.zip` package upload, or declarative YAML pack upload (persisted in `sampati_plugins:/app/plugins`).
+</details>
+
+Open `http://localhost:3000` (or your configured HTTPS domain) to complete **First-Run Setup** (initialize your organization and admin account on a completely clean production database — zero preloaded demo plugins or fake data), then install platform or compliance plugins directly from the **Plugins** page via the Marketplace, `.tar.gz`/`.zip` package upload, or declarative YAML pack upload (persisted in `sampati_plugins:/app/plugins` or `<install_dir>/plugins`).
+
+> **Maintainer Release Note:** CI test workflows ([`ci.yml`](.github/workflows/ci.yml), [`dco.yml`](.github/workflows/dco.yml)) run manually via **workflow_dispatch**, while [`docker.yml`](.github/workflows/docker.yml) automatically builds and publishes multi-arch `ghcr.io` images only when pushing a release tag (`git tag v0.1.0 && git push origin v0.1.0`) or running manually. After the very first push, set both GHCR packages (`sampati-ce` and `sampati-web`) to **Public** in GitHub package settings so pilot hosts can `docker pull` without credentials.
 
 ---
 

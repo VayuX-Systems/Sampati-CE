@@ -1,0 +1,64 @@
+services:
+  core:
+    image: ${SAMPATI_IMAGE_CORE:-ghcr.io/vayux-systems/sampati-ce}:${SAMPATI_VERSION:-latest}
+    environment:
+      SAMPATI_ENV: ${SAMPATI_ENV:-production}
+      SAMPATI_LOG_LEVEL: ${SAMPATI_LOG_LEVEL:-info}
+      SAMPATI_BIND_ADDR: 0.0.0.0:8000
+      SAMPATI_DATABASE_PATH: /app/data/sampati.db
+      SAMPATI_STORAGE_DIR: /app/data/evidence_blobs
+      SAMPATI_PLUGINS_DIR: /app/plugins
+      SAMPATI_MARKETPLACE_ENABLED: ${SAMPATI_MARKETPLACE_ENABLED:-true}
+      SAMPATI_MARKETPLACE_INDEX_URL: ${SAMPATI_MARKETPLACE_INDEX_URL:-https://raw.githubusercontent.com/VayuX-Systems/sampati-sdk/main/marketplace/registry.json}
+      SAMPATI_ENCRYPTION_KEYS: ${SAMPATI_ENCRYPTION_KEYS:?Set SAMPATI_ENCRYPTION_KEYS in .env}
+      SAMPATI_JWT_SECRET: ${SAMPATI_JWT_SECRET:?Set SAMPATI_JWT_SECRET in .env (>=32 chars)}
+      SAMPATI_JWT_EXPIRE_MINUTES: ${SAMPATI_JWT_EXPIRE_MINUTES:-480}
+      SAMPATI_CORS_ORIGINS: ${SAMPATI_CORS_ORIGINS:-http://localhost:3000}
+      SAMPATI_AUTH_COOKIE_SECURE: ${SAMPATI_AUTH_COOKIE_SECURE:-false}
+      SAMPATI_SCHEDULER_ENABLED: ${SAMPATI_SCHEDULER_ENABLED:-true}
+      SAMPATI_AI_PROVIDER: ${SAMPATI_AI_PROVIDER:-none}
+      SAMPATI_AI_MODEL: ${SAMPATI_AI_MODEL:-}
+      SAMPATI_AI_BASE_URL: ${SAMPATI_AI_BASE_URL:-}
+      SAMPATI_AI_API_KEY: ${SAMPATI_AI_API_KEY:-}
+    volumes:
+      - sampati_data:/app/data
+      - sampati_plugins:/app/plugins
+    ports:
+      - "127.0.0.1:${SAMPATI_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    image: ${SAMPATI_IMAGE_WEB:-ghcr.io/vayux-systems/sampati-web}:${SAMPATI_VERSION:-latest}
+    depends_on:
+      core:
+        condition: service_healthy
+    environment:
+      SAMPATI_INTERNAL_API_URL: http://core:8000
+    ports:
+      - "${SAMPATI_WEB_LISTEN:-3000}:3000"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    command: ["caddy", "reverse-proxy", "--from", "${SAMPATI_DOMAIN:-localhost}", "--to", "frontend:3000"]
+    volumes:
+      - sampati_caddy_data:/data
+      - sampati_caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  sampati_data:
+  sampati_plugins:
+  sampati_caddy_data:
+  sampati_caddy_config:
