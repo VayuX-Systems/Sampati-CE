@@ -220,7 +220,8 @@ pub async fn auth_status(
         .map_err(|e| ApiError::internal(format!("Failed checking auth status: {e}")))?;
     Ok(Json(json!({
         "bootstrapped": count > 0,
-        "edition": "community",
+        "edition": state.extensions.edition(),
+        "capabilities": state.extensions.capabilities(),
     })))
 }
 
@@ -572,6 +573,10 @@ pub async fn create_user(
     let password_hash = hash_password(&req.password).map_err(ApiError::bad_request)?;
 
     let conn = state.db.lock();
+    state
+        .extensions
+        .on_before_create_user(&conn, &auth_user.org_id)
+        .map_err(|(status, msg)| ApiError::new(status, msg))?;
     let exists: Option<String> = conn
         .query_row(
             "SELECT id FROM users WHERE email = ?1",

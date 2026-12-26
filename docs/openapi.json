@@ -90,6 +90,10 @@
           "bootstrapped": {
             "type": "boolean"
           },
+          "capabilities": {
+            "additionalProperties": true,
+            "type": "object"
+          },
           "edition": {
             "type": "string"
           }

@@ -92,6 +92,10 @@ pub async fn security_and_cors_middleware(
         }
     }
 
+    if let Err((status, detail)) = state.extensions.on_request(req.headers(), &method, &path) {
+        return (status, axum::Json(json!({ "detail": detail }))).into_response();
+    }
+
     let request_id = req
         .headers()
         .get("x-request-id")

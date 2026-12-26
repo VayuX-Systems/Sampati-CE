@@ -366,7 +366,8 @@ fn schemas_identity_and_posture() -> Value {
             "required": ["bootstrapped", "edition"],
             "properties": {
                 "bootstrapped": { "type": "boolean" },
-                "edition": { "type": "string" }
+                "edition": { "type": "string" },
+                "capabilities": { "type": "object", "additionalProperties": true }
             }
         },
         "User": {

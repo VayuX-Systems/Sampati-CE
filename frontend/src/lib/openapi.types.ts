@@ -22,6 +22,7 @@ export interface User {
 export interface AuthStatus {
   bootstrapped: boolean;
   edition: string;
+  capabilities?: Record<string, unknown>;
 }
 
 export interface LoginResponse {

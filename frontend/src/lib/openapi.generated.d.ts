@@ -1851,6 +1851,9 @@ export interface components {
         };
         AuthStatus: {
             bootstrapped: boolean;
+            capabilities?: {
+                [key: string]: unknown;
+            };
             edition: string;
         };
         Control: {

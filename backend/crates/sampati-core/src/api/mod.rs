@@ -45,14 +45,33 @@ impl AppState {
         settings: Settings,
         executor: Option<Arc<dyn PluginExecutor>>,
     ) -> Result<Self, String> {
+        Self::initialize_with_components(settings, executor, None, Arc::new(NoopExtensionHooks))
+    }
+
+    pub fn initialize_with_extensions(
+        settings: Settings,
+        executor: Option<Arc<dyn PluginExecutor>>,
+        extensions: Arc<dyn AppExtensionHooks>,
+    ) -> Result<Self, String> {
+        Self::initialize_with_components(settings, executor, None, extensions)
+    }
+
+    pub fn initialize_with_components(
+        settings: Settings,
+        executor: Option<Arc<dyn PluginExecutor>>,
+        custom_storage: Option<Arc<dyn StorageBackend>>,
+        extensions: Arc<dyn AppExtensionHooks>,
+    ) -> Result<Self, String> {
         let db = if settings.database_path.as_os_str() == ":memory:" {
             Database::open_in_memory()?
         } else {
             Database::open(&settings.database_path)?
         };
         let keyring = KeyRing::from_entries(&settings.encryption_keys)?;
-        let storage: Arc<dyn StorageBackend> =
-            Arc::new(LocalFilesystemStorage::new(settings.storage_dir.clone())?);
+        let storage: Arc<dyn StorageBackend> = match custom_storage {
+            Some(s) => s,
+            None => Arc::new(LocalFilesystemStorage::new(settings.storage_dir.clone())?),
+        };
         let registry = discover_plugins(&settings.plugins_dir);
         {
             let conn = db.lock();
@@ -69,7 +88,7 @@ impl AppState {
             storage,
             registry: Arc::new(RwLock::new(registry)),
             executor: exec,
-            extensions: Arc::new(NoopExtensionHooks),
+            extensions,
             rate_limiter: LoginRateLimiter::new(),
             metrics: MetricsRegistry::default(),
             worker_notify: Arc::new(Notify::new()),
@@ -90,6 +109,10 @@ impl AppState {
 }
 
 pub fn build_router(state: AppState) -> Router {
+    build_router_with_extension_routes(state, Router::new())
+}
+
+pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router) -> Router {
     let body_limit = state.settings.max_upload_bytes.max(55 * 1024 * 1024);
 
     Router::new()
@@ -221,12 +244,13 @@ pub fn build_router(state: AppState) -> Router {
             "/v1/ai/suggest-mappings",
             post(routes::ai::suggest_mappings_handler),
         )
+        .with_state(state.clone())
+        .merge(extra_routes)
         .layer(DefaultBodyLimit::max(body_limit))
         .layer(from_fn_with_state(
-            state.clone(),
+            state,
             middleware::security_and_cors_middleware,
         ))
-        .with_state(state)
 }
 
 pub async fn serve_with_shutdown(
