@@ -1,43 +1,39 @@
-# License Summary
+# License Summary (`sampati-ce`)
 
-Sampati uses a dual-license structure that reflects its architecture.
+Sampati uses an open-core licensing boundary across separate repositories.
 
-## Dashboard & Core (AGPL-3.0)
+---
 
-The dashboard, plugin host, verification engine, and core packages are licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+## 1. Sampati Community Edition (`sampati-ce` — this repository) — GNU AGPL-3.0
 
-**What this means:**
-- You may use, modify, and distribute the software
-- If you run a modified version as a network service (SaaS), you must offer the source code to users
-- You cannot create a closed-source derivative and offer it as a hosted service
-- Full license text: [LICENSE](LICENSE)
+Everything in this repository — the core engine, FastAPI `/v1` API, ARQ worker, database schema and Alembic migrations, Next.js dashboard, deployment configuration, and CE documentation — is licensed under the **GNU Affero General Public License v3.0 (GNU AGPL-3.0)**.
 
-**Files covered:** `dashboard/`, `plugins/` (plugins bundled with the project), `deploy/`, root-level scripts
+- **Full license text:** [`LICENSE`](LICENSE)
+- **Key obligations:**
+  - You may freely use, inspect, modify, self-host, and redistribute Sampati CE.
+  - If you modify Sampati CE and make it available over a network (SaaS), you must provide the Corresponding Source to users under GNU AGPL-3.0.
+  - You may not distribute closed-source modified versions of Sampati CE.
 
-## sampati-sdk (MIT)
+---
 
-The plugin SDK — the library you use to write plugins — is licensed under the **MIT License**.
+## 2. Companion Plugin SDK (`sampati-sdk`) — MIT License
 
-**What this means:**
-- You may use it in any project, including proprietary plugins
-- You can build a plugin for your internal systems and never publish it
-- No copyleft reaches into your plugin code
-- Full license text: [sampati-sdk/LICENSE](sampati-sdk/LICENSE)
+The companion plugin contract toolkit lives in a separate repository ([`VayuX-Systems/sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk)) under the **MIT License**, allowing third parties and organizations to build open-source or proprietary plugins against the frozen `v1` schemas without AGPL-3.0 reaching into plugin packages.
 
-**Files covered:** `sampati-sdk/`
+---
 
-## Why Two Licenses?
+## 3. Enterprise Edition (`sampati-enterprise`) — Separate Private Repository
 
-The architecture separates the dashboard (a network service) from plugins (separate processes that speak a protocol).
+Commercial Enterprise Edition features (multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, Helm charts) live in a separate private repository under VayuX Systems LLP's **Proprietary Commercial License (PCL)** and connect through [`AppExtensionHooks`](backend/src/sampati_ce/core/extensions.py).
 
-- The dashboard's copyleft protects the platform itself — nobody can fork Sampati into a closed SaaS
-- The SDK's permissive license protects plugin authors — a company can write a plugin for their private infrastructure without legal risk
-- The process boundary keeps them clean: plugins are not "linked works" under AGPL
+---
 
-## Third-Party Licenses
+## 4. Third-Party Dependencies
 
-This distribution includes no third-party runtime dependencies. All code is standard library only. If dependencies are added in the funded build, they will be documented here with their licenses.
+Runtime and development dependencies are declared in [`backend/pyproject.toml`](backend/pyproject.toml), [`frontend/package.json`](frontend/package.json), and [`frontend/package-lock.json`](frontend/package-lock.json). CI also generates CycloneDX SBOM artifacts.
 
-## Contributing
+---
 
-By contributing to this repository, you agree to the [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md) and the Developer Certificate of Origin (DCO). All commits must be signed off with `Signed-off-by: Name <email>`.
+## 5. Contributing, CLA & DCO
+
+All contributions to `sampati-ce` are governed by [`CONTRIBUTOR_LICENSE_AGREEMENT.md`](CONTRIBUTOR_LICENSE_AGREEMENT.md) and require DCO commit sign-off (`git commit -s`). See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/contributor-licensing.md`](docs/contributor-licensing.md).

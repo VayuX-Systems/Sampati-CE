@@ -1,0 +1,32 @@
+[
+  {
+    "id": "pii-001",
+    "text": "Vendor GSTIN 27ABCDE1234F1Z5 submitted invoice without PAN copy.",
+    "expected_counts": { "GSTIN": 1 }
+  },
+  {
+    "id": "pii-002",
+    "text": "Primary signatory PAN is ABCDE1234F and backup PAN is PQRST5678G.",
+    "expected_counts": { "PAN": 2 }
+  },
+  {
+    "id": "pii-003",
+    "text": "Synthetic Verhoeff-valid Aadhaar 2345 6789 0124 linked to ticket.",
+    "expected_counts": { "AADHAAR": 1 }
+  },
+  {
+    "id": "pii-004",
+    "text": "Reach DPO at privacy@acme-india.example or +91 9876543210.",
+    "expected_counts": { "EMAIL": 1, "PHONE_IN": 1 }
+  },
+  {
+    "id": "pii-005-neg",
+    "text": "Order reference 345678901230 failed Verhoeff check and is not Aadhaar.",
+    "expected_counts": {}
+  },
+  {
+    "id": "pii-006-neg",
+    "text": "ISO 27001:2022 Annex A.5.15 reviewed on 2026-12-19 with 180 day retention.",
+    "expected_counts": {}
+  }
+]

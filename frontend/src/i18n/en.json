@@ -1,0 +1,111 @@
+{
+  "brand": {
+    "name": "Sampati",
+    "edition": "Community Edition",
+    "tagline": "Open-core compliance automation, India first",
+    "skipToContent": "Skip to main content"
+  },
+  "nav": {
+    "overview": "Overview",
+    "findings": "Findings",
+    "controls": "Controls",
+    "plugins": "Plugins",
+    "evidence": "Evidence",
+    "exports": "Exports",
+    "settings": "Settings & Audit",
+    "signOut": "Sign out"
+  },
+  "controls": {
+    "title": "Controls & Mapping",
+    "subtitle": "Synced read-only controls from installed compliance plugins plus assistive AI mapping suggestions.",
+    "assistantHeading": "AI Control Mapping Assistant (assistive only)",
+    "assistantPlaceholder": "Paste a policy excerpt to suggest candidate controls (Indian PII is redacted automatically)...",
+    "suggestButton": "Suggest control mappings",
+    "confirmWarning": "Suggestions require human confirmation. Deterministic rules always decide pass or fail."
+  },
+  "auth": {
+    "loginTitle": "Sign in to Sampati CE",
+    "loginSubtitle": "Local authentication (Community Edition). SSO/SAML/OIDC is part of Enterprise.",
+    "bootstrapTitle": "Initialize Sampati Community Edition",
+    "bootstrapSubtitle": "Create your organization, primary entity, and first administrator account.",
+    "email": "Email address",
+    "password": "Password",
+    "fullName": "Full name",
+    "orgName": "Organization name",
+    "entityName": "Primary entity name",
+    "industry": "Industry",
+    "signIn": "Sign in",
+    "initialize": "Create workspace"
+  },
+  "overview": {
+    "title": "Compliance Overview",
+    "subtitle": "Deterministic control posture from normalized evidence.",
+    "runEvaluation": "Re-evaluate controls",
+    "postureScore": "Overall posture",
+    "controls": "Controls",
+    "passing": "Passing",
+    "failing": "Failing",
+    "partial": "Partial",
+    "unknown": "Unknown",
+    "pluginsConnected": "Connected plugins",
+    "frameworks": "Framework progress",
+    "recentActivity": "Recent audit events",
+    "noFrameworks": "No compliance plugins installed yet. Install a compliance plugin package to see controls."
+  },
+  "findings": {
+    "title": "Findings",
+    "subtitle": "Filter, triage, assign owners, and verify remediation against immutable evidence.",
+    "searchPlaceholder": "Search control ID, resource, or reason...",
+    "allStatuses": "All statuses",
+    "allSeverities": "All severities",
+    "allFrameworks": "All frameworks",
+    "recheck": "Re-check control",
+    "saveTriage": "Save triage",
+    "explainWithAi": "Explain with AI (assistive)",
+    "aiBanner": "Assistive only — deterministic checks decide pass/fail. PII is redacted before outbound prompts.",
+    "evidenceTrail": "Evidence trail",
+    "citations": "Citations",
+    "history": "Status history",
+    "empty": "No findings match the current filters. Connect a platform plugin and run collection."
+  },
+  "plugins": {
+    "title": "Plugins",
+    "subtitle": "Configuration forms render dynamically from each plugin manifest — no per-plugin UI code.",
+    "catalogHeading": "Installed plugin catalog",
+    "instancesHeading": "Configured connections",
+    "connect": "Connect plugin",
+    "testHealth": "Test health",
+    "collectNow": "Collect & evaluate",
+    "rotateSecret": "Rotate secret",
+    "referenceBadge": "Contract fixture",
+    "readOnlyNote": "Least-privilege read-only permissions declared by manifest"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "subtitle": "Immutable collected snapshots with SHA-256 hashes and manual policy attestations.",
+    "collectedTab": "Collected evidence",
+    "manualTab": "Manual evidence",
+    "submitManual": "Record manual evidence"
+  },
+  "exports": {
+    "title": "Exports",
+    "subtitle": "Generate CSV and JSON compliance reports with embedded evidence references and SHA-256 checksums.",
+    "generateCsv": "Export CSV",
+    "generateJson": "Export JSON",
+    "download": "Download"
+  },
+  "settings": {
+    "title": "Settings & Audit",
+    "subtitle": "Local users & basic roles, BYOK AI assistant status, Indian PII redaction preview, and append-only audit log.",
+    "usersHeading": "Local users & roles",
+    "aiHeading": "AI assistant (BYOK)",
+    "piiTesterHeading": "Indian PII redaction tester",
+    "auditHeading": "Append-only audit log"
+  },
+  "status": {
+    "pass": "Pass",
+    "fail": "Fail",
+    "partial": "Partial",
+    "unknown": "Unknown"
+  }
+}

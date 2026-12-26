@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --vayux-navy: #1a3a6b;
+  --vayux-orange: #f2a33a;
+  --surface-bg: #f6f8fb;
+  --surface-card: #ffffff;
+  --border-subtle: #dde4ee;
+}
+
+html,
+body {
+  background-color: var(--surface-bg);
+  color: #102443;
+}
+
+*:focus-visible {
+  outline: 2px solid #f2a33a;
+  outline-offset: 2px;
+}

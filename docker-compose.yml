@@ -1,0 +1,135 @@
+# One-command production-ready self-host for Sampati Community Edition (AGPL-3.0)
+# Usage:
+#   cp .env.example .env   # populate secrets & passwords
+#   docker compose up --build
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sampati}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sampati-dev-change-me}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-sampati-app-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-sampati}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/01-init-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sampati} -d ${POSTGRES_DB:-sampati}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        SAMPATI_SDK_SPEC: ${SAMPATI_SDK_SPEC:-git+https://github.com/VayuX-Systems/sampati-sdk.git@main}
+        INSTALL_REFERENCE_PLUGINS: ${INSTALL_REFERENCE_PLUGINS:-false}
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Migrations run as schema owner (`POSTGRES_USER`), never as `sampati_app`.
+      SAMPATI_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sampati}:${POSTGRES_PASSWORD:-sampati-dev-change-me}@postgres:5432/${POSTGRES_DB:-sampati}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        SAMPATI_SDK_SPEC: ${SAMPATI_SDK_SPEC:-git+https://github.com/VayuX-Systems/sampati-sdk.git@main}
+        INSTALL_REFERENCE_PLUGINS: ${INSTALL_REFERENCE_PLUGINS:-false}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Runtime API connects as least-privilege `sampati_app` (NOBYPASSRLS) so FORCE RLS enforces!
+      SAMPATI_DATABASE_URL: postgresql+asyncpg://sampati_app:${POSTGRES_APP_PASSWORD:-sampati-app-change-me}@postgres:5432/${POSTGRES_DB:-sampati}
+      SAMPATI_REDIS_URL: redis://redis:6379/0
+      SAMPATI_STORAGE_DIR: /data/evidence_blobs
+      SAMPATI_CORS_ORIGINS: ${SAMPATI_CORS_ORIGINS:-http://localhost:3000}
+    volumes:
+      - evidence_storage:/data/evidence_blobs
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        SAMPATI_SDK_SPEC: ${SAMPATI_SDK_SPEC:-git+https://github.com/VayuX-Systems/sampati-sdk.git@main}
+        INSTALL_REFERENCE_PLUGINS: ${INSTALL_REFERENCE_PLUGINS:-false}
+    command: ["arq", "sampati_ce.worker.settings.WorkerSettings"]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SAMPATI_DATABASE_URL: postgresql+asyncpg://sampati_app:${POSTGRES_APP_PASSWORD:-sampati-app-change-me}@postgres:5432/${POSTGRES_DB:-sampati}
+      SAMPATI_REDIS_URL: redis://redis:6379/0
+      SAMPATI_STORAGE_DIR: /data/evidence_blobs
+    volumes:
+      - evidence_storage:/data/evidence_blobs
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os, redis; r = redis.from_url(os.environ['SAMPATI_REDIS_URL']); r.ping()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:
+  evidence_storage:
