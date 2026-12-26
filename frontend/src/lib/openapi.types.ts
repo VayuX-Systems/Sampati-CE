@@ -1,6 +1,6 @@
 /**
  * Typed REST client DTOs aligned to Sampati CE /v1 OpenAPI contract.
- * Kept strictly in sync with `docs/openapi.json` (generated from FastAPI).
+ * Kept strictly in sync with `docs/openapi.json` (generated from sampati-ce).
  */
 
 export type EvaluationStatus = "pass" | "fail" | "partial" | "unknown";

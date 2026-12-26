@@ -1,0 +1,19 @@
+[package]
+name = "sampati-ce"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Sampati Community Edition server and CLI binary (AGPL-3.0)."
+
+[[bin]]
+name = "sampati-ce"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive", "env"] }
+sampati-core = { path = "../sampati-core" }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"

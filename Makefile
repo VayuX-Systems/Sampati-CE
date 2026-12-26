@@ -1,32 +1,39 @@
-.PHONY: up down ps test lint evals openapi gen-api rotate-keys check-all
+.PHONY: help check-all backend-lint backend-test ai-evals gen-api frontend-lint frontend-build up down
+
+help:
+	@echo "Sampati Community Edition (Rust + JS/TS) targets:"
+	@echo "  make check-all      Run backend clippy/tests/evals + OpenAPI + frontend checks"
+	@echo "  make backend-lint   Run cargo fmt --check and cargo clippy -D warnings"
+	@echo "  make backend-test   Run Rust unit and integration tests"
+	@echo "  make ai-evals       Run synthetic PII redaction and mapping retrieval evals"
+	@echo "  make gen-api        Export OpenAPI spec and regenerate frontend types"
+	@echo "  make frontend-lint  Run ESLint and tsc typecheck"
+	@echo "  make frontend-build Build production Next.js bundle"
+	@echo "  make up / down      Start or stop Docker Compose services"
+
+backend-lint:
+	cd backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+
+backend-test:
+	cd backend && cargo test
+
+ai-evals:
+	cd backend && cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../../sampati-sdk/examples
+
+gen-api:
+	cd backend && cargo run --bin sampati-ce -- export-openapi --out ../docs/openapi.json
+	cd frontend && npm run gen:api
+
+frontend-lint:
+	cd frontend && npm run lint && npm run typecheck
+
+frontend-build:
+	cd frontend && npm run build
+
+check-all: backend-lint backend-test ai-evals gen-api frontend-lint frontend-build
 
 up:
-	docker compose up --build
+	docker compose up --build -d
 
 down:
 	docker compose down
-
-ps:
-	docker compose ps
-
-test:
-	cd backend && .venv/bin/pytest --cov=sampati_ce --cov-fail-under=75
-
-evals:
-	cd backend && .venv/bin/sampati-ce run-ai-evals --eval-dir evals
-
-lint:
-	cd backend && .venv/bin/ruff check src tests alembic && .venv/bin/ruff format --check src tests alembic && .venv/bin/mypy src
-	cd frontend && npm run lint && npm run typecheck
-
-openapi:
-	cd backend && .venv/bin/sampati-ce export-openapi --out ../docs/openapi.json
-
-gen-api: openapi
-	cd frontend && npm run gen:api
-
-rotate-keys:
-	cd backend && .venv/bin/sampati-ce rotate-encryption-keys
-
-check-all: lint test evals
-	cd frontend && npm run build

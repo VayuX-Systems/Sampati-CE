@@ -1,0 +1,749 @@
+use std::collections::{HashMap, HashSet};
+
+use chrono::Utc;
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::contracts::{
+    CheckResult, CollectContext, ControlDefinition, EvaluationStatus, EvidenceRecord,
+    HealthCheckResult, MapValue, RuleSpec, Severity,
+};
+use crate::core::audit::append_audit_event;
+use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
+use crate::core::extensions::AppExtensionHooks;
+use crate::core::normalizer::normalize_evidence_record;
+use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
+use crate::core::rule_evaluator::evaluate_control;
+use crate::db::{
+    Database, EvidenceRow, FindingRow, ManualEvidenceRow, PluginInstanceRow, TenantScope, now_iso,
+    parse_dt, parse_opt_dt,
+};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectionOutcome {
+    pub instance_id: String,
+    pub plugin_id: String,
+    pub status: String,
+    pub records_stored: usize,
+    pub errors: Vec<String>,
+    pub evaluation: Option<EvaluationSummary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvaluationSummary {
+    pub evaluated_controls: usize,
+    pub pass_count: usize,
+    pub fail_count: usize,
+    pub partial_count: usize,
+    pub unknown_count: usize,
+    pub total_findings: usize,
+}
+
+pub fn load_plugin_instance_row(
+    conn: &Connection,
+    scope: &TenantScope,
+    instance_id: &str,
+) -> Result<PluginInstanceRow, String> {
+    conn.query_row(
+        "SELECT id, org_id, entity_id, plugin_id, plugin_version, display_name, config, secret_refs, schedule_cron, status, last_error, last_health_check_at, last_collected_at, enabled, created_at, updated_at
+         FROM plugin_instances
+         WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+        params![instance_id, &scope.org_id, &scope.entity_id],
+        |r| {
+            let cfg_str: String = r.get(6)?;
+            let sec_str: String = r.get(7)?;
+            let config: Value = serde_json::from_str(&cfg_str).unwrap_or_else(|_| json!({}));
+            let secret_refs: HashMap<String, String> =
+                serde_json::from_str(&sec_str).unwrap_or_default();
+            Ok(PluginInstanceRow {
+                id: r.get(0)?,
+                org_id: r.get(1)?,
+                entity_id: r.get(2)?,
+                plugin_id: r.get(3)?,
+                plugin_version: r.get(4)?,
+                display_name: r.get(5)?,
+                config,
+                secret_refs,
+                schedule_cron: r.get(8)?,
+                status: r.get(9)?,
+                last_error: r.get(10)?,
+                last_health_check_at: parse_opt_dt(r.get(11)?),
+                last_collected_at: parse_opt_dt(r.get(12)?),
+                enabled: r.get::<_, i64>(13)? != 0,
+                created_at: parse_dt(&r.get::<_, String>(14)?),
+                updated_at: parse_dt(&r.get::<_, String>(15)?),
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| format!("Failed loading plugin instance: {e}"))?
+    .ok_or_else(|| format!("Plugin instance '{instance_id}' not found"))
+}
+
+fn json_to_map(v: &Value) -> MapValue {
+    v.as_object()
+        .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+        .unwrap_or_default()
+}
+
+pub async fn test_instance_connection(
+    db: &Database,
+    scope: &TenantScope,
+    keyring: &KeyRing,
+    registry: &PluginRegistry,
+    executor: &dyn PluginExecutor,
+    instance_id: &str,
+    actor: &str,
+) -> Result<HealthCheckResult, String> {
+    let (instance, secrets) = {
+        let conn = db.lock();
+        let instance = load_plugin_instance_row(&conn, scope, instance_id)?;
+        let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
+        (instance, secrets)
+    };
+
+    let plugin = registry
+        .platform_plugins
+        .get(&instance.plugin_id)
+        .ok_or_else(|| {
+            format!(
+                "Platform plugin '{}' is not currently loaded in registry",
+                instance.plugin_id
+            )
+        })?;
+
+    let ctx = CollectContext {
+        instance_id: instance.id.clone(),
+        org_id: scope.org_id.clone(),
+        entity_id: scope.entity_id.clone(),
+        config: json_to_map(&instance.config),
+        secrets,
+    };
+
+    let result = match executor.health_check(plugin, &ctx).await {
+        Ok(res) => res,
+        Err(err) => HealthCheckResult {
+            ok: false,
+            message: err,
+            details: MapValue::new(),
+        },
+    };
+
+    let now = now_iso();
+    let new_status = if result.ok { "healthy" } else { "error" };
+    let last_err = if result.ok {
+        None
+    } else {
+        Some(result.message.clone())
+    };
+
+    let conn = db.lock();
+    conn.execute(
+        "UPDATE plugin_instances SET status = ?1, last_error = ?2, last_health_check_at = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6 AND entity_id = ?7",
+        params![new_status, &last_err, &now, &now, &instance.id, &scope.org_id, &scope.entity_id],
+    )
+    .map_err(|e| format!("Failed updating instance health status: {e}"))?;
+
+    append_audit_event(
+        &conn,
+        &scope.org_id,
+        Some(&scope.entity_id),
+        actor,
+        "plugin.health_check",
+        &instance.id,
+        json!({"ok": result.ok, "plugin_id": instance.plugin_id, "message": result.message}),
+    )?;
+
+    Ok(result)
+}
+
+fn persist_evidence_record(
+    conn: &Connection,
+    scope: &TenantScope,
+    instance_id: &str,
+    record: &EvidenceRecord,
+) -> Result<String, String> {
+    let prev_id: Option<String> = conn
+        .query_row(
+            "SELECT id FROM evidence
+             WHERE org_id = ?1 AND entity_id = ?2 AND evidence_type = ?3 AND resource_id = ?4
+             ORDER BY collected_at DESC, created_at DESC LIMIT 1",
+            params![
+                &scope.org_id,
+                &scope.entity_id,
+                &record.evidence_type,
+                &record.resource_id
+            ],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed checking prior evidence: {e}"))?;
+
+    let id = Uuid::new_v4().to_string();
+    let raw_json = serde_json::to_string(&record.raw).unwrap_or_else(|_| "{}".to_string());
+    let norm_json = serde_json::to_string(&record.normalized).unwrap_or_else(|_| "{}".to_string());
+    let collected_at = record.collected_at.to_rfc3339();
+    let created_at = now_iso();
+    let content_hash = record
+        .content_hash
+        .clone()
+        .unwrap_or_else(|| "missing-hash".to_string());
+
+    conn.execute(
+        "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+        params![
+            &id,
+            &scope.org_id,
+            &scope.entity_id,
+            instance_id,
+            &record.schema_version,
+            &record.source_plugin_id,
+            &record.evidence_type,
+            &record.resource_id,
+            &record.resource_name,
+            record.collection_status.as_str(),
+            &record.collection_error,
+            &raw_json,
+            &norm_json,
+            &content_hash,
+            &prev_id,
+            &collected_at,
+            &created_at
+        ],
+    )
+    .map_err(|e| format!("Failed persisting immutable evidence: {e}"))?;
+
+    Ok(id)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn collect_for_instance(
+    db: &Database,
+    scope: &TenantScope,
+    keyring: &KeyRing,
+    registry: &PluginRegistry,
+    executor: &dyn PluginExecutor,
+    extensions: &dyn AppExtensionHooks,
+    instance_id: &str,
+    actor: &str,
+    evaluate_after: bool,
+) -> Result<CollectionOutcome, String> {
+    let (instance, secrets) = {
+        let conn = db.lock();
+        let instance = load_plugin_instance_row(&conn, scope, instance_id)?;
+        let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
+        (instance, secrets)
+    };
+
+    let plugin = registry
+        .platform_plugins
+        .get(&instance.plugin_id)
+        .ok_or_else(|| {
+            format!(
+                "Platform plugin '{}' is not currently loaded in registry",
+                instance.plugin_id
+            )
+        })?;
+
+    let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
+    let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
+
+    let ctx = CollectContext {
+        instance_id: instance.id.clone(),
+        org_id: scope.org_id.clone(),
+        entity_id: scope.entity_id.clone(),
+        config: json_to_map(&instance.config),
+        secrets,
+    };
+
+    let batch_res = executor.collect(plugin, &ctx).await;
+    let now = now_iso();
+
+    let (status_str, records_stored, errors) = match batch_res {
+        Ok(batch) => {
+            let conn = db.lock();
+            let mut stored = 0usize;
+            for rec in batch.records {
+                let normalized =
+                    normalize_evidence_record(rec, &instance.plugin_id, &known_secret_refs);
+                persist_evidence_record(&conn, scope, &instance.id, &normalized)?;
+                stored += 1;
+            }
+            let st = match batch.status {
+                crate::contracts::CollectionStatus::Complete => "healthy",
+                crate::contracts::CollectionStatus::Partial => "partial",
+                crate::contracts::CollectionStatus::Error => "error",
+            };
+            let err_msg = if batch.errors.is_empty() {
+                None
+            } else {
+                Some(batch.errors.join("; "))
+            };
+            conn.execute(
+                "UPDATE plugin_instances SET status = ?1, last_error = ?2, last_collected_at = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6 AND entity_id = ?7",
+                params![st, &err_msg, &now, &now, &instance.id, &scope.org_id, &scope.entity_id],
+            )
+            .map_err(|e| format!("Failed updating plugin instance status: {e}"))?;
+
+            append_audit_event(
+                &conn,
+                &scope.org_id,
+                Some(&scope.entity_id),
+                actor,
+                "plugin.collect",
+                &instance.id,
+                json!({
+                    "plugin_id": instance.plugin_id,
+                    "status": st,
+                    "records_stored": stored,
+                    "errors": batch.errors,
+                }),
+            )?;
+            (st.to_string(), stored, batch.errors)
+        }
+        Err(err) => {
+            let conn = db.lock();
+            conn.execute(
+                "UPDATE plugin_instances SET status = 'error', last_error = ?1, updated_at = ?2 WHERE id = ?3 AND org_id = ?4 AND entity_id = ?5",
+                params![&err, &now, &instance.id, &scope.org_id, &scope.entity_id],
+            )
+            .map_err(|e| format!("Failed marking plugin error: {e}"))?;
+            append_audit_event(
+                &conn,
+                &scope.org_id,
+                Some(&scope.entity_id),
+                actor,
+                "plugin.collect.error",
+                &instance.id,
+                json!({"plugin_id": instance.plugin_id, "error": err}),
+            )?;
+            return Err(err);
+        }
+    };
+
+    let evaluation = if evaluate_after {
+        Some(
+            evaluate_controls_for_tenant(
+                db, scope, registry, executor, extensions, actor, None, None,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+
+    Ok(CollectionOutcome {
+        instance_id: instance.id,
+        plugin_id: instance.plugin_id,
+        status: status_str,
+        records_stored,
+        errors,
+        evaluation,
+    })
+}
+
+fn load_controls_from_db(
+    conn: &Connection,
+    framework_filter: Option<&str>,
+    control_ids_filter: Option<&[String]>,
+) -> Result<Vec<(String, ControlDefinition)>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint
+             FROM controls ORDER BY framework, control_id",
+        )
+        .map_err(|e| format!("Failed preparing controls query: {e}"))?;
+
+    let rows = stmt
+        .query_map([], |r| {
+            let plugin_id: String = r.get(0)?;
+            let control_id: String = r.get(1)?;
+            let framework: String = r.get(2)?;
+            let framework_version: String = r.get(3)?;
+            let title: String = r.get(4)?;
+            let description: String = r.get(5)?;
+            let category: String = r.get(6)?;
+            let severity_str: String = r.get(7)?;
+            let req_str: String = r.get(8)?;
+            let max_age: i64 = r.get(9)?;
+            let rule_str: String = r.get(10)?;
+            let manual_str: Option<String> = r.get(11)?;
+            let cite_str: String = r.get(12)?;
+            let remediation: String = r.get(13)?;
+            let owner_role_hint: String = r.get(14)?;
+
+            let severity = match severity_str.as_str() {
+                "critical" => Severity::Critical,
+                "high" => Severity::High,
+                "low" => Severity::Low,
+                _ => Severity::Medium,
+            };
+            let requires: Vec<String> = serde_json::from_str(&req_str).unwrap_or_default();
+            let rule: RuleSpec = serde_json::from_str(&rule_str).unwrap_or(RuleSpec {
+                engine: crate::contracts::RuleEngine::Yaml,
+                quantifier: "all".to_string(),
+                all_of: vec![],
+                any_of: vec![],
+                none_of: vec![],
+                check_function: None,
+                params: MapValue::new(),
+            });
+            let manual_evidence = manual_str.and_then(|s| serde_json::from_str(&s).ok());
+            let citations = serde_json::from_str(&cite_str).unwrap_or_default();
+
+            Ok((
+                plugin_id,
+                ControlDefinition {
+                    schema_version: crate::contracts::V1_SCHEMA_VERSION.to_string(),
+                    control_id,
+                    framework,
+                    framework_version,
+                    title,
+                    description,
+                    category,
+                    severity,
+                    requires,
+                    max_evidence_age_hours: u32::try_from(max_age.max(1)).unwrap_or(168),
+                    rule,
+                    manual_evidence,
+                    citations,
+                    remediation,
+                    owner_role_hint,
+                },
+            ))
+        })
+        .map_err(|e| format!("Failed mapping controls: {e}"))?;
+
+    let mut out = Vec::new();
+    for item in rows {
+        let (plugin_id, ctrl) = item.map_err(|e| format!("Control row error: {e}"))?;
+        if let Some(fw) = framework_filter
+            && ctrl.framework != fw
+        {
+            continue;
+        }
+        if let Some(ids) = control_ids_filter
+            && !ids.iter().any(|c| c == &ctrl.control_id)
+        {
+            continue;
+        }
+        out.push((plugin_id, ctrl));
+    }
+    Ok(out)
+}
+
+fn load_latest_evidence_by_type(
+    conn: &Connection,
+    scope: &TenantScope,
+) -> Result<HashMap<String, Vec<EvidenceRow>>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at
+             FROM evidence
+             WHERE org_id = ?1 AND entity_id = ?2
+             ORDER BY collected_at DESC, created_at DESC",
+        )
+        .map_err(|e| format!("Failed querying latest evidence: {e}"))?;
+
+    let rows = stmt
+        .query_map(params![&scope.org_id, &scope.entity_id], |r| {
+            let raw_str: String = r.get(11)?;
+            let norm_str: String = r.get(12)?;
+            Ok(EvidenceRow {
+                id: r.get(0)?,
+                org_id: r.get(1)?,
+                entity_id: r.get(2)?,
+                plugin_instance_id: r.get(3)?,
+                schema_version: r.get(4)?,
+                source_plugin_id: r.get(5)?,
+                evidence_type: r.get(6)?,
+                resource_id: r.get(7)?,
+                resource_name: r.get(8)?,
+                collection_status: r.get(9)?,
+                collection_error: r.get(10)?,
+                raw: serde_json::from_str(&raw_str).unwrap_or_else(|_| json!({})),
+                normalized: serde_json::from_str(&norm_str).unwrap_or_else(|_| json!({})),
+                content_hash: r.get(13)?,
+                supersedes_id: r.get(14)?,
+                collected_at: parse_dt(&r.get::<_, String>(15)?),
+            })
+        })
+        .map_err(|e| format!("Failed reading evidence rows: {e}"))?;
+
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+    let mut by_type: HashMap<String, Vec<EvidenceRow>> = HashMap::new();
+    for item in rows {
+        let row = item.map_err(|e| format!("Evidence row decode error: {e}"))?;
+        if seen.insert((row.evidence_type.clone(), row.resource_id.clone())) {
+            by_type
+                .entry(row.evidence_type.clone())
+                .or_default()
+                .push(row);
+        }
+    }
+    Ok(by_type)
+}
+
+fn load_manual_evidence(
+    conn: &Connection,
+    scope: &TenantScope,
+) -> Result<Vec<ManualEvidenceRow>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at
+             FROM manual_evidence_uploads
+             WHERE org_id = ?1 AND entity_id = ?2
+             ORDER BY created_at DESC",
+        )
+        .map_err(|e| format!("Failed querying manual evidence: {e}"))?;
+    let rows = stmt
+        .query_map(params![&scope.org_id, &scope.entity_id], |r| {
+            Ok(ManualEvidenceRow {
+                id: r.get(0)?,
+                control_id: r.get(1)?,
+                title: r.get(2)?,
+                document_ref: r.get(3)?,
+                file_type: r.get(4)?,
+                summary: r.get(5)?,
+                content_hash: r.get(6)?,
+                submitted_by: r.get(7)?,
+                expires_at: parse_opt_dt(r.get(8)?),
+                storage_key: r.get(9)?,
+                original_filename: r.get(10)?,
+                mime_type: r.get(11)?,
+                size_bytes: r.get(12)?,
+                created_at: parse_dt(&r.get::<_, String>(13)?),
+            })
+        })
+        .map_err(|e| format!("Failed mapping manual evidence: {e}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("Failed collecting manual evidence: {e}"))?;
+    Ok(rows)
+}
+
+fn upsert_finding_and_history(
+    conn: &Connection,
+    scope: &TenantScope,
+    control: &ControlDefinition,
+    res: &CheckResult,
+    actor: &str,
+) -> Result<FindingRow, String> {
+    let now = now_iso();
+    let evidence_json =
+        serde_json::to_string(&res.evidence_ids).unwrap_or_else(|_| "[]".to_string());
+    let details_json = serde_json::to_string(&res.details).unwrap_or_else(|_| "{}".to_string());
+    let status_str = res.status.as_str().to_string();
+
+    let existing: Option<(String, String, Option<String>, String, String)> = conn
+        .query_row(
+            "SELECT id, status, owner_user_id, triage_note, first_seen FROM findings
+             WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4 AND resource_id = ?5",
+            params![
+                &scope.org_id,
+                &scope.entity_id,
+                &control.framework,
+                &control.control_id,
+                &res.resource_id
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()
+        .map_err(|e| format!("Failed querying existing finding: {e}"))?;
+
+    let (finding_id, previous_status, owner_user_id, triage_note, first_seen) = match existing {
+        Some((id, prev_status, owner, note, first)) => {
+            conn.execute(
+                "UPDATE findings SET
+                    framework_version = ?1,
+                    control_title = ?2,
+                    severity = ?3,
+                    status = ?4,
+                    reason = ?5,
+                    remediation = ?6,
+                    evidence_ids = ?7,
+                    details = ?8,
+                    last_seen = ?9,
+                    updated_at = ?9
+                 WHERE id = ?10",
+                params![
+                    &control.framework_version,
+                    &control.title,
+                    control.severity.as_str(),
+                    &status_str,
+                    &res.reason,
+                    &control.remediation,
+                    &evidence_json,
+                    &details_json,
+                    &now,
+                    &id
+                ],
+            )
+            .map_err(|e| format!("Failed updating finding '{id}': {e}"))?;
+            (id, Some(prev_status), owner, note, first)
+        }
+        None => {
+            let id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, '', ?15, ?15, ?15, ?15)",
+                params![
+                    &id,
+                    &scope.org_id,
+                    &scope.entity_id,
+                    &control.framework,
+                    &control.framework_version,
+                    &control.control_id,
+                    &control.title,
+                    control.severity.as_str(),
+                    &res.resource_id,
+                    &status_str,
+                    &res.reason,
+                    &control.remediation,
+                    &evidence_json,
+                    &details_json,
+                    &now
+                ],
+            )
+            .map_err(|e| format!("Failed inserting finding: {e}"))?;
+            (id, None, None, String::new(), now.clone())
+        }
+    };
+
+    if previous_status.as_deref() != Some(&status_str) {
+        let hist_id = Uuid::new_v4().to_string();
+        conn.execute(
+            "INSERT INTO finding_history (id, org_id, entity_id, finding_id, previous_status, new_status, reason, evidence_ids, actor_id, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                &hist_id,
+                &scope.org_id,
+                &scope.entity_id,
+                &finding_id,
+                &previous_status,
+                &status_str,
+                &res.reason,
+                &evidence_json,
+                actor,
+                &now
+            ],
+        )
+        .map_err(|e| format!("Failed inserting finding history: {e}"))?;
+    }
+
+    let details_val = Value::Object(
+        res.details
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
+    );
+
+    Ok(FindingRow {
+        id: finding_id,
+        org_id: scope.org_id.clone(),
+        entity_id: scope.entity_id.clone(),
+        framework: control.framework.clone(),
+        framework_version: control.framework_version.clone(),
+        control_id: control.control_id.clone(),
+        control_title: control.title.clone(),
+        severity: control.severity.as_str().to_string(),
+        resource_id: res.resource_id.clone(),
+        status: status_str,
+        reason: res.reason.clone(),
+        remediation: control.remediation.clone(),
+        evidence_ids: res.evidence_ids.clone(),
+        details: details_val,
+        owner_user_id,
+        triage_note,
+        first_seen: parse_dt(&first_seen),
+        last_seen: parse_dt(&now),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn evaluate_controls_for_tenant(
+    db: &Database,
+    scope: &TenantScope,
+    registry: &PluginRegistry,
+    executor: &dyn PluginExecutor,
+    extensions: &dyn AppExtensionHooks,
+    actor: &str,
+    framework_filter: Option<&str>,
+    control_ids_filter: Option<&[String]>,
+) -> Result<EvaluationSummary, String> {
+    let (controls, evidence_by_type, manual_uploads) = {
+        let conn = db.lock();
+        let controls = load_controls_from_db(&conn, framework_filter, control_ids_filter)?;
+        let ev = load_latest_evidence_by_type(&conn, scope)?;
+        let man = load_manual_evidence(&conn, scope)?;
+        (controls, ev, man)
+    };
+
+    let now = Utc::now();
+    let mut evaluated_controls = 0usize;
+    let mut pass_count = 0usize;
+    let mut fail_count = 0usize;
+    let mut partial_count = 0usize;
+    let mut unknown_count = 0usize;
+    let mut total_findings = 0usize;
+
+    let mut pending_writes: Vec<(ControlDefinition, CheckResult)> = Vec::new();
+    for (plugin_id, control) in controls {
+        let comp_plugin: Option<&LoadedCompliancePlugin> =
+            registry.compliance_plugins.get(&plugin_id);
+        let results = evaluate_control(
+            &control,
+            scope,
+            &evidence_by_type,
+            &manual_uploads,
+            comp_plugin,
+            executor,
+            now,
+        )
+        .await;
+        evaluated_controls += 1;
+        for res in results {
+            match res.status {
+                EvaluationStatus::Pass => pass_count += 1,
+                EvaluationStatus::Fail => fail_count += 1,
+                EvaluationStatus::Partial => partial_count += 1,
+                EvaluationStatus::Unknown => unknown_count += 1,
+            }
+            total_findings += 1;
+            pending_writes.push((control.clone(), res));
+        }
+    }
+
+    let conn = db.lock();
+    for (control, res) in pending_writes {
+        let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
+        extensions.on_finding_recorded(&control, &finding);
+    }
+
+    append_audit_event(
+        &conn,
+        &scope.org_id,
+        Some(&scope.entity_id),
+        actor,
+        "findings.evaluate",
+        scope.entity_id.as_str(),
+        json!({
+            "evaluated_controls": evaluated_controls,
+            "pass": pass_count,
+            "fail": fail_count,
+            "partial": partial_count,
+            "unknown": unknown_count,
+        }),
+    )?;
+
+    Ok(EvaluationSummary {
+        evaluated_controls,
+        pass_count,
+        fail_count,
+        partial_count,
+        unknown_count,
+        total_findings,
+    })
+}

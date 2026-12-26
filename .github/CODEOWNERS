@@ -1,24 +1,27 @@
-# SPDX-License-Identifier: Apache-2.0
-# Code owners for Sampati Community Edition
+# Code owners for Sampati Community Edition (AGPL-3.0)
 
 # Global owners
 * @VayuX-Systems/maintainers
 
-# Security-critical areas (require 2 approvals)
-/apps/api/src/sampati_api/middleware.py @VayuX-Systems/security
-/apps/api/src/sampati_api/database.py @VayuX-Systems/security
-/apps/api/src/sampati_api/errors.py @VayuX-Systems/security
-/packages/ledger/ @VayuX-Systems/security
-/packages/plugin-host/ @VayuX-Systems/security
-/packages/extension-points/ @VayuX-Systems/security
-/deploy/init-rls.sql @VayuX-Systems/security
+# Security-critical core modules
+/backend/crates/sampati-core/src/core/crypto.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/core/security.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/core/storage.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/core/audit.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/api/auth.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/api/middleware.rs @VayuX-Systems/security
+/backend/crates/sampati-core/src/db/schema.sql @VayuX-Systems/security
 
-# Plugin ecosystem
-/packages/plugin-host/ @VayuX-Systems/plugin-team
-/spec/ @VayuX-Systems/plugin-team
+# Plugin loader & frozen schemas
+/backend/crates/sampati-core/src/core/plugin_loader.rs @VayuX-Systems/plugin-team
+/backend/crates/sampati-core/schemas/ @VayuX-Systems/plugin-team
 
-# Documentation
+# Frontend UI
+/frontend/src/ @VayuX-Systems/frontend-team
+
+# Documentation & governance
 /docs/ @VayuX-Systems/docs-team
+/CONTRIBUTOR_LICENSE_AGREEMENT.md @VayuX-Systems/maintainers
 
 # CI/CD
 /.github/workflows/ @VayuX-Systems/platform-team

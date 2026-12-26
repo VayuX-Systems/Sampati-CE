@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0
-name: CI
+name: Sampati CE CI
 
 on:
   push:
@@ -12,172 +11,104 @@ permissions:
   security-events: write
 
 jobs:
-  lint-and-typecheck:
-    name: Lint & Type Check
+  backend:
+    name: Rust Core Engine & Subprocess Plugin E2E
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Checkout Sampati CE
+        uses: actions/checkout@v4
         with:
-          python-version: "3.12"
+          path: sampati
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
-
-      - name: Install dependencies
-        run: |
-          uv pip install --system ruff mypy
-
-      - name: Run ruff
-        run: ruff check .
-
-      - name: Run mypy
-        run: mypy .
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: sampati_test
-          POSTGRES_USER: sampati
-          POSTGRES_PASSWORD: sampati
-        ports: [5432:5432]
-        options: >-
-          --health-cmd "pg_isready -U sampati -d sampati_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports: [6379:6379]
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Checkout Companion Sampati SDK (MIT) for Reference Fixtures
+        uses: actions/checkout@v4
         with:
-          python-version: "3.12"
+          repository: VayuX-Systems/sampati-sdk
+          path: sampati-sdk
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: Install dependencies
+      - name: Build @sampati/sdk and Reference Fixture Plugins
+        working-directory: sampati-sdk
+        run: npm ci && npm run build && npm test && npm run validate
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo Build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sampati/backend
+
+      - name: Format Check & Clippy (-D warnings)
+        working-directory: sampati/backend
         run: |
-          uv pip install --system -e ./apps/api[dev]
-          uv pip install --system -e ./packages/core-domain
-          uv pip install --system -e ./packages/rules-engine
-          uv pip install --system -e ./packages/ledger
-          uv pip install --system -e ./packages/plugin-host
-          uv pip install --system -e ./packages/extension-points
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Run tests
-        env:
-          SAMPATI_DATABASE_URL: postgresql+asyncpg://sampati:sampati@localhost:5432/sampati_test
-          SAMPATI_REDIS_URL: redis://localhost:6379/0
-          SAMPATI_ENV: test
-        run: pytest -xvs
+      - name: Run Rust Unit & Integration Tests
+        working-directory: sampati/backend
+        run: cargo test --locked
 
-  secret-scan:
-    name: Secret Scan
+      - name: Run AI Redaction & Mapping Evaluation Gate
+        working-directory: sampati/backend
+        run: cargo run --locked --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../sampati-sdk/examples
+
+      - name: Verify Frozen Schemas Match sampati-sdk
+        run: |
+          diff -u sampati-sdk/schemas/plugin-manifest.v1.schema.json sampati/backend/crates/sampati-core/schemas/plugin-manifest.v1.schema.json
+          diff -u sampati-sdk/schemas/evidence-record.v1.schema.json sampati/backend/crates/sampati-core/schemas/evidence-record.v1.schema.json
+          diff -u sampati-sdk/schemas/control-definition.v1.schema.json sampati/backend/crates/sampati-core/schemas/control-definition.v1.schema.json
+
+      - name: Check OpenAPI Drift
+        working-directory: sampati/backend
+        run: |
+          cargo run --locked --bin sampati-ce -- export-openapi --out /tmp/openapi.generated.json
+          diff -u ../docs/openapi.json /tmp/openapi.generated.json
+
+  frontend:
+    name: Next.js Dashboard Lint, Typecheck & Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install, Lint, Typecheck & Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run build
+
+  compose-and-secrets:
+    name: Docker Compose Config & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Run truffleHog
-        uses: trufflesecurity/trufflehog@main
-        with:
-          path: ./
-          base: main
-          head: HEAD
+      - name: Validate Docker Compose Manifest
+        env:
+          SAMPATI_ENCRYPTION_KEYS: v1:ci-placeholder-key
+          SAMPATI_JWT_SECRET: ci-placeholder-jwt-secret-minimum-32-chars
+        run: docker compose config -q
 
-  licence-scan:
-    name: Licence Scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Run licence scan
-        uses: peter-evans/licence-scan@v1
-        with:
-          path: .
-          config: .github/licence-scan.yml
-
-  static-analysis:
-    name: Static Analysis
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Run CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: python
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
-
-  sbom:
-    name: Generate SBOM
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Generate SBOM
-        uses: anchore/sbom-action@v0
-        with:
-          path: .
-          format: spdx-json
-          output-file: sbom.spdx.json
-
-      - name: Upload SBOM
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom
-          path: sbom.spdx.json
-
-  build:
-    name: Build Docker Images
-    needs: [lint-and-typecheck, test, secret-scan, licence-scan, static-analysis]
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build API image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: deploy/Dockerfile.api
-          push: false
-          tags: ghcr.io/vayux-systems/sampati-api:${{ github.sha }}
-          load: true
-
-      - name: Build Worker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: deploy/Dockerfile.worker
-          push: false
-          tags: ghcr.io/vayux-systems/sampati-worker:${{ github.sha }}
-          load: true
-
-      - name: Sign images
-        run: |
-          # TODO: Add cosign signing
-          echo "Image signing not yet configured"
+      - name: Secret Scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

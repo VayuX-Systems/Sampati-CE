@@ -1,6 +1,6 @@
 # Sampati Community Edition (`sampati-ce`)
 
-India-first, open-core compliance automation platform (**GNU AGPL-3.0**) by [VayuX Systems LLP](https://vayuxsystems.com).
+India-first, local-first open-core compliance automation platform (**GNU AGPL-3.0**) built with **Rust + JavaScript/TypeScript** by [VayuX Systems LLP](https://vayuxsystems.com).
 
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 
@@ -10,9 +10,9 @@ India-first, open-core compliance automation platform (**GNU AGPL-3.0**) by [Vay
 
 | Repository | License | Purpose |
 |---|---|---|
-| **`sampati` / `sampati-ce`** *(this repo)* | **GNU AGPL-3.0** | Core engine, FastAPI `/v1` REST API, ARQ worker, PostgreSQL 16 + `FORCE RLS` schema, Next.js 15 dashboard, local auth (`admin`/`editor`/`viewer`), CSV/JSON exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
-| [`sampati-sdk` (`sampati-plugin-sdk`)](https://github.com/VayuX-Systems/sampati-sdk) | **MIT** | Frozen v1 JSON Schemas, `PlatformPlugin` / `CompliancePlugin` base classes, resilience & secret-scrubbing utilities, contract test harness, and `sampati-sdk` CLI. |
-| `sampati-enterprise` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/src/sampati_ce/core/extensions.py). |
+| **`sampati` / `sampati-ce`** *(this repo)* | **GNU AGPL-3.0** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), CSV/JSON exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| [`sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`), secret redaction & resilience utilities, and TypeScript/YAML reference plugins. |
+| `sampati-enterprise` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
 ---
 
@@ -20,66 +20,62 @@ India-first, open-core compliance automation platform (**GNU AGPL-3.0**) by [Vay
 
 ```mermaid
 flowchart LR
-    EXT["External Systems<br/>(AWS, GitHub, Zoho...)"] --> PP["Platform Plugins<br/>(entry_points: sampati.platform_plugins)"]
-    PP --> CORE["Core Engine (FastAPI + ARQ Worker)<br/>loader · scheduler · normalizer · rule evaluator"]
-    CP["Compliance Plugins<br/>(entry_points: sampati.compliance_plugins)"] --> CORE
-    CORE --> DB["PostgreSQL 16 + pgvector<br/>JSONB · FORCE RLS · immutable triggers"]
-    CORE --> REDIS["Redis 7<br/>ARQ job queue & cron"]
-    CORE --> BLOB["Blob Storage<br/>LocalFilesystemStorage (CE)"]
-    CORE --> AI["AI Layer (BYOK / Ollama)<br/>Indian PII redactor · assistive only"]
-    UI["Next.js 15 Dashboard<br/>(OpenAPI client · dynamic forms)"] --> CORE
+    EXT["External Systems<br/>(AWS, GitHub, Zoho...)"] --> PP["Platform Plugins (JS/TS or Rust)<br/>(isolated child processes)"]
+    PP -->|"stdin/stdout JSON v1"| CORE["Rust Core Engine (Axum + Tokio)<br/>loader · scheduler · normalizer · rule evaluator"]
+    CP["Compliance Plugins (YAML + JS/TS or Rust)<br/>controls/*.yaml + evaluate_check"] --> CORE
+    CORE --> DB["Embedded SQLite (WAL)<br/>immutable triggers · TenantScope"]
+    CORE --> BLOB["LocalFilesystemStorage<br/>manual evidence blobs"]
+    CORE --> AI["AI Layer (BYOK / Ollama)<br/>Verhoeff PII redactor · assistive only"]
+    UI["Next.js 15 Dashboard (TypeScript)<br/>OpenAPI client · schema forms"] --> CORE
 ```
 
 ### What's Included in Community Edition
 
-- **Core engine ([`backend/`](backend/)):** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 async, Alembic (`0001`–`0004`), PostgreSQL 16 (`JSONB` + `FORCE ROW LEVEL SECURITY` under non-superuser `sampati_app` + immutable `evidence` and `audit_events` triggers), Redis 7 + **ARQ** worker.
-- **Deterministic rule evaluator:** Declarative YAML clauses + Python check functions + manual-evidence policy uploads. Missing, stale, `partial`, or `error` evidence **always** evaluates to `unknown` (never `pass`).
-- **Credential security:** `MultiFernet` envelope encryption at rest in `encrypted_secrets`, zero-downtime key rotation (`sampati-ce rotate-encryption-keys`), and automatic secret redaction across logs and evidence.
+- **Fast, lightweight Rust core engine ([`backend/`](backend/)):** `axum` REST server, `tokio` async background worker & 6-hourly UTC cron scheduler, `rusqlite` bundled SQLite (WAL mode, zero external database server or external DB network calls), `BEFORE UPDATE`/`BEFORE DELETE` immutability triggers on `evidence` and `audit_events`, and typed `TenantScope { org_id, entity_id }` isolation.
+- **Isolated JS/TS & Rust plugin host:** Platform and compliance plugins run in isolated child processes (`env_clear()`, 30s timeout, zero direct DB or key access) over the frozen v1 stdin/stdout JSON protocol defined in [`VayuX-Systems/sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk).
+- **Deterministic rule evaluator:** Declarative YAML clauses (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `contains`, `not_contains`, `exists`, `not_exists`, `regex`) + subprocess `check_function` hooks + manual-evidence policy uploads. Missing, stale, `partial`, or `error` evidence **always** evaluates to `unknown` (never `pass`).
+- **Credential security:** AES-256-GCM envelope encryption via `KeyRing` in `encrypted_secrets`, zero-downtime key rotation (`sampati-ce rotate-encryption-keys`), and automatic secret redaction across evidence and audit logs.
 - **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#1A3A6B`, `#F2A33A`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings.
 - **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
-- **Exports (CE):** CSV and JSON exports carrying `evidence_ids`, citations, and SHA-256 checksums.
-- **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline template) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never decides `pass` or `fail`.
+- **Exports (CE):** Neutralized CSV (formula-injection safe) and JSON exports carrying `evidence_ids`, citations, and SHA-256 checksums.
+- **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
 
 ---
 
 ## One-Command Self-Host (Docker Compose)
 
-> **Note:** Until `sampati-sdk` is published on PyPI, push or ensure access to [`VayuX-Systems/sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) (default `SAMPATI_SDK_SPEC` in [`backend/Dockerfile`](backend/Dockerfile)), or pass a custom wheel/package spec via `SAMPATI_SDK_SPEC`.
+Two self-contained services (`core` + `frontend`) with zero external database dependencies:
 
 ```bash
 cp .env.example .env
-# Generate and set POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD,
-# SAMPATI_ENCRYPTION_KEYS, and SAMPATI_JWT_SECRET in .env:
-python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+# Replace SAMPATI_ENCRYPTION_KEYS and SAMPATI_JWT_SECRET in .env:
+openssl rand -base64 32
+openssl rand -base64 48
 
 docker compose up --build -d
 ```
 
-Open `http://localhost:3000` to initialize your organization and first admin user (clean production boot — zero demo plugins or pre-filled secrets), and `http://localhost:8000/docs` for the interactive `/v1` OpenAPI spec.
+Open `http://localhost:3000` to initialize your organization and first admin user (clean production boot — zero demo plugins or pre-filled secrets). Mount compiled plugin directories into `/app/plugins` inside the `core` container (or set `SAMPATI_HOST_PLUGINS_DIR` in `.env`).
 
 ---
 
 ## Local Development
 
 ```bash
-# Backend (assuming sibling checkout ../sampati-plugin-sdk, or install from GitHub/PyPI)
+# Companion SDK & reference fixtures (optional sibling checkout for integration tests)
+cd ../sampati-sdk && npm ci && npm run build && npm test && npm run validate && cd ../sampati
+
+# Backend (Rust core engine + CLI)
 cd backend
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python \
-  -e ../../sampati-plugin-sdk \
-  -e ../../sampati-plugin-sdk/examples/reference-platform \
-  -e ../../sampati-plugin-sdk/examples/reference-compliance \
-  -e ".[dev]"
-.venv/bin/ruff check src tests alembic
-.venv/bin/mypy src
-.venv/bin/pytest --cov=sampati_ce --cov-fail-under=75
-.venv/bin/sampati-ce run-ai-evals --eval-dir evals
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../../sampati-sdk/examples
 
 # Export OpenAPI spec & regenerate typed frontend definitions
 cd .. && make gen-api
 
-# Frontend
+# Frontend (Next.js 15 + TypeScript)
 cd frontend
 npm install
 npm run lint
@@ -94,19 +90,8 @@ Or run `make check-all` from the repository root.
 
 ## Documentation Index
 
-- **[Engineering Handbook (`docs/README.md`)](docs/README.md)** — Full developer guides (`01`–`07`)
+- **[Engineering Handbook (`docs/handbook/`)](docs/handbook/README.md)** — Developer guides (`01`–`07`)
 - **[Architecture Decision Records (`docs/adr/`)](docs/adr/)** — `ADR-0001` through `ADR-0005`
-- **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated FastAPI schema
-- **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — OWASP ASVS Level 2 security mitigations
-- **[Contributor & Open-Core Licensing Guide](docs/contributor-licensing.md)**
-
----
-
-## Governance, Licensing & Contributing
-
-- **License:** [GNU AGPL-3.0](LICENSE) — see [LICENSES.md](LICENSES.md) and [NOTICE](NOTICE)
-- **Contributor License Agreement (CLA):** [CONTRIBUTOR_LICENSE_AGREEMENT.md](CONTRIBUTOR_LICENSE_AGREEMENT.md) (one-way grant; contributors receive no licensing rights; DCO `git commit -s` required)
-- **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- **Security Policy:** [SECURITY.md](SECURITY.md) (`contact@vayuxsystems.com`)
-- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated REST API contract
+- **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — Security mitigations & local-first invariants
+- **[Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md) & [CLA (`CONTRIBUTOR_LICENSE_AGREEMENT.md`)](CONTRIBUTOR_LICENSE_AGREEMENT.md)** — DCO + one-way CLA (zero licensing rights granted to contributors)

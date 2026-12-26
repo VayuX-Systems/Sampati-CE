@@ -1,85 +1,36 @@
-# Dependencies
-node_modules/
-*.tgz
-
-# Build outputs
-.next/
-.out/
-dist/
-build/
-coverage/
-
-# Environment files
+# Environment & secrets
 .env
-.env.local
-.env.*.local
-.env.development
-.env.production
+.env.*
+!.env.example
+*.pem
+*.key
 
-# IDE and editor
+# Local database, uploads, and runtime plugins
+.sampati/
+data/
+plugins/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Rust build artifacts
+backend/target/
+**/*.rs.bk
+
+# Node / Next.js artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/playwright-report/
+frontend/test-results/
+frontend/tsconfig.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
 .idea/
 .vscode/
-*.swp
-*.swo
-*~
-
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-
-# Logs
-*.log
-logs/
-*.logs
-
-# Temporary files
-tmp/
-temp/
-*.tmp
-*.temp
-
-# Test files
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
-__tests__/
-jest.config.*
-playwright.config.*
-
-# AI/ML related
-*.mlmodel
-*.onnx
-*.h5
-*.pb
-*.tflite
-
-# Internal development files
-*.tsbuildinfo
-*.tsmap
-.claude/
-.clauderc
-auto-memory/
-.cache/
-*.local
-
-# Database dump files
-*.dump
-*.sql
-*.sqlite
-
-# Secrets (keep the templates)
-secrets.json
-secrets.yaml
-secrets.yml
-
-# Generated OpenAPI specs (if needed)
-openapi.json
-
-# CI/CD local config
-.env.ci

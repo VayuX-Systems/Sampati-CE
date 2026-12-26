@@ -1,31 +1,16 @@
-# Pull Request
+## Summary
 
-## What and Why
-<!-- What does this PR do and why? Link to issue or task ID. -->
+Describe the change and link any relevant issue (`Fixes #<number>`).
 
-## Plan
-<!-- Brief implementation plan. What files changed, what tests added. -->
+## Contributor License Agreement (CLA) & DCO
 
-## Tests Added
-<!-- List the tests added for this change. -->
+- [ ] Every commit includes a valid `Signed-off-by: Name <email>` trailer (`git commit -s`).
+- [ ] I have read and agree to [`CONTRIBUTOR_LICENSE_AGREEMENT.md`](CONTRIBUTOR_LICENSE_AGREEMENT.md) (one-way grant to VayuX Systems LLP; contributors receive no licensing or ownership rights).
 
-## Checklist
-- [ ] Lint, type checks, unit tests, integration tests pass locally
-- [ ] Secret scan passes (`trufflehog`)
-- [ ] Licence scan passes (no GPL/AGPL dependencies)
-- [ ] Documentation updated (user docs, developer docs, changelog)
-- [ ] ADR created for any design decision
-- [ ] Checklist boxes in SAMPATI-BIBLE.md sections 21/23 ticked
-- [ ] Conventional commit messages with DCO sign-off
-- [ ] PR size under ~400 lines (one feature slice)
+## Architecture & Quality Checklist
 
-## Risks
-<!-- Any risks, breaking changes, migration needs. -->
-
-## Screenshots
-<!-- For UI changes. -->
-
-## Security Review Required
-<!-- Check if this touches: authentication, tenant isolation, secrets, plugin sandbox, evidence ledger, public API, licence -->
-- [ ] No security-critical changes
-- [ ] Security-critical changes (requires two approvals)
+- [ ] Keeps core engine (`backend/`) and dashboard (`frontend/`) free of hard-coded platforms or laws.
+- [ ] Keeps Enterprise-only (`PCL`) code out of `sampati-ce` (`AGPL-3.0`).
+- [ ] Preserves deterministic evaluator invariants (missing, stale, `partial`, or `error` evidence -> `unknown`, never `pass`).
+- [ ] Local gates pass: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, AI evals, and `npm run lint && npm run typecheck && npm run build`.
+- [ ] Regenerated `docs/openapi.json` and `frontend/src/lib/openapi.generated.d.ts` if API DTOs changed.

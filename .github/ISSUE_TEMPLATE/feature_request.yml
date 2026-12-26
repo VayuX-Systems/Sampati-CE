@@ -1,46 +1,38 @@
 name: Feature Request
-description: Request a new feature for the Sampati platform
+description: Propose an enhancement to Sampati Community Edition
 title: "[FEAT] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting a feature! Please describe what you'd like and why.
+        Thanks for suggesting an improvement! Remember that integrations and regulatory frameworks belong in external plugin packages built with `sampati-sdk`.
   - type: textarea
     id: problem
     attributes:
       label: Problem Statement
-      description: What problem does this solve? Who is affected?
+      description: What problem does this solve?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
       label: Proposed Solution
-      description: How should this work? Any specific UI/UX or API considerations?
+      description: How should this work in Sampati CE (Rust core + Next.js dashboard)?
     validations:
       required: true
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives Considered
-      description: Any other approaches you considered?
-    validations:
-      required: false
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description | Which area of the platform?
       options:
-        - Foundation (tenancy, auth, audit)
-        - Compliance Engine (frameworks, controls, packs)
-        - Automation (plugins, connectors, tests)
-        - Programme Management (policies, risks, vendors)
-        - India Privacy/Incident (DPDP, CERT-In)
-        - Assurance (auditor portal, trust centre)
-        - Platform Operations (deployment, API, billing)
+        - Core Engine (Rust / Axum)
+        - Embedded SQLite & Triggers
+        - Plugin Subprocess Host
+        - Deterministic Rule Evaluator
+        - Assistive AI & PII Redactor
+        - Next.js Dashboard
+        - Documentation
         - SDK / Plugin Ecosystem
     validations:
       required: true
@@ -49,6 +41,6 @@ body:
     attributes:
       label: Checklist
       options:
-        - label: I have checked the roadmap (SAMPATI-BIBLE.md section 16)
-        - label: This aligns with the product principles (section 1.5)
-        - label: I am willing to contribute implementation
+        - label: I have checked docs/handbook/07-status-tested-and-roadmap.md
+        - label: This keeps core engine and dashboard free of hard-coded platforms and laws
+        - label: I accept the one-way CLA and will sign off commits with git commit -s

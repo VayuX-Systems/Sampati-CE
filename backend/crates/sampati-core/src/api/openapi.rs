@@ -1,0 +1,636 @@
+use serde_json::{Map, Value, json};
+
+fn insert_all(dst: &mut Map<String, Value>, src: Value) {
+    if let Value::Object(map) = src {
+        for (k, v) in map {
+            dst.insert(k, v);
+        }
+    }
+}
+
+fn paths_health_and_auth() -> Value {
+    json!({
+        "/healthz": {
+            "get": {
+                "summary": "Liveness probe",
+                "responses": { "200": { "description": "Service alive" } }
+            }
+        },
+        "/readyz": {
+            "get": {
+                "summary": "Database readiness probe",
+                "responses": { "200": { "description": "SQLite WAL ready" }, "503": { "description": "Database unavailable" } }
+            }
+        },
+        "/metrics": {
+            "get": {
+                "summary": "Prometheus text metrics",
+                "responses": { "200": { "description": "Prometheus exposition format" } }
+            }
+        },
+        "/v1/auth/status": {
+            "get": {
+                "summary": "Check whether initial admin account has been bootstrapped",
+                "responses": {
+                    "200": {
+                        "description": "Bootstrap status",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthStatus" } } }
+                    }
+                }
+            }
+        },
+        "/v1/auth/bootstrap": {
+            "post": {
+                "summary": "Create initial organization, default entity, and admin user",
+                "responses": {
+                    "201": { "description": "Bootstrapped", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+                    "409": { "description": "Already bootstrapped" }
+                }
+            }
+        },
+        "/v1/auth/login": {
+            "post": {
+                "summary": "Authenticate user with email and password",
+                "responses": {
+                    "200": { "description": "Session issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+                    "401": { "description": "Invalid credentials" },
+                    "429": { "description": "Rate limited" }
+                }
+            }
+        },
+        "/v1/auth/logout": {
+            "post": {
+                "summary": "Revoke current session JWT and clear session cookie",
+                "responses": { "200": { "description": "Logged out" } }
+            }
+        },
+        "/v1/auth/change-password": {
+            "post": {
+                "summary": "Rotate current user password and revoke prior session token",
+                "responses": { "200": { "description": "Password updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } } }
+            }
+        },
+        "/v1/auth/me": {
+            "get": {
+                "summary": "Fetch authenticated user profile",
+                "responses": { "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        },
+        "/v1/users": {
+            "get": {
+                "summary": "List organization users",
+                "responses": { "200": { "description": "Users", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/User" } } } } } }
+            },
+            "post": {
+                "summary": "Create organization user (admin)",
+                "responses": { "201": { "description": "Created user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        },
+        "/v1/users/{id}": {
+            "patch": {
+                "summary": "Update user role or active flag (admin)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        }
+    })
+}
+
+fn paths_overview_and_plugins() -> Value {
+    json!({
+        "/v1/overview": {
+            "get": {
+                "summary": "Posture overview for active tenant scope",
+                "responses": { "200": { "description": "Overview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Overview" } } } } }
+            }
+        },
+        "/v1/frameworks": {
+            "get": {
+                "summary": "Framework summaries",
+                "responses": { "200": { "description": "Frameworks", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } } } } } }
+            }
+        },
+        "/v1/controls": {
+            "get": {
+                "summary": "List compliance controls",
+                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Controls", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+            }
+        },
+        "/v1/controls/{control_id}": {
+            "get": {
+                "summary": "Get control by ID",
+                "parameters": [{ "name": "control_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Control", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Control" } } } } }
+            }
+        },
+        "/v1/plugins/catalog": {
+            "get": {
+                "summary": "List discovered platform and compliance plugin manifests",
+                "responses": { "200": { "description": "Plugin catalog" } }
+            }
+        },
+        "/v1/plugins/sync": {
+            "post": {
+                "summary": "Discover plugins from directory and reconcile controls and law chunks (admin)",
+                "responses": { "200": { "description": "Sync summary" } }
+            }
+        },
+        "/v1/plugins/instances": {
+            "get": {
+                "summary": "List configured platform plugin instances",
+                "responses": { "200": { "description": "Instances", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PluginInstance" } } } } } }
+            },
+            "post": {
+                "summary": "Create platform plugin instance (admin)",
+                "responses": { "201": { "description": "Created instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
+            }
+        },
+        "/v1/plugins/instances/{id}": {
+            "patch": {
+                "summary": "Update plugin instance (admin)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Updated instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
+            },
+            "delete": {
+                "summary": "Delete plugin instance and owned secrets (admin)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "204": { "description": "Deleted" } }
+            }
+        },
+        "/v1/plugins/instances/{id}/rotate-secret": {
+            "post": {
+                "summary": "Rotate encrypted secret field on plugin instance (admin)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Rotated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
+            }
+        },
+        "/v1/plugins/instances/{id}/test": {
+            "post": {
+                "summary": "Run health_check against isolated plugin subprocess (editor)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Health check result" } }
+            }
+        },
+        "/v1/plugins/instances/{id}/collect": {
+            "post": {
+                "summary": "Collect evidence via isolated plugin subprocess synchronously or queued (editor)",
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+                    { "name": "mode", "in": "query", "required": false, "schema": { "type": "string", "enum": ["auto", "sync", "queue"] } }
+                ],
+                "responses": { "200": { "description": "Collection job outcome" } }
+            }
+        }
+    })
+}
+
+fn paths_evidence_findings_ai() -> Value {
+    json!({
+        "/v1/evidence": {
+            "get": {
+                "summary": "List immutable evidence records",
+                "responses": { "200": { "description": "Evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
+            }
+        },
+        "/v1/evidence/{id}": {
+            "get": {
+                "summary": "Get immutable evidence record by ID",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Evidence record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvidenceRecord" } } } } }
+            }
+        },
+        "/v1/evidence/manual": {
+            "get": {
+                "summary": "List manual evidence attestations and uploads",
+                "responses": { "200": { "description": "Manual evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
+            },
+            "post": {
+                "summary": "Create manual attestation record (editor)",
+                "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
+            }
+        },
+        "/v1/evidence/manual/upload": {
+            "post": {
+                "summary": "Upload manual evidence file with SHA-256 verification (editor)",
+                "responses": { "201": { "description": "Uploaded", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
+            }
+        },
+        "/v1/evidence/manual/{id}/download": {
+            "get": {
+                "summary": "Download uploaded manual evidence file",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "File download" } }
+            }
+        },
+        "/v1/findings": {
+            "get": {
+                "summary": "List filtered compliance findings",
+                "responses": { "200": { "description": "Findings", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } } }
+            }
+        },
+        "/v1/findings/evaluate": {
+            "post": {
+                "summary": "Evaluate all synced controls deterministically (editor)",
+                "responses": { "200": { "description": "Evaluation summary" } }
+            }
+        },
+        "/v1/findings/{id}": {
+            "get": {
+                "summary": "Get finding with history, linked evidence, and citations",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Finding detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FindingDetail" } } } } }
+            },
+            "patch": {
+                "summary": "Update finding owner or triage note (editor)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Updated finding", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Finding" } } } } }
+            }
+        },
+        "/v1/findings/{id}/recheck": {
+            "post": {
+                "summary": "Re-run deterministic control check for finding (editor)",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Updated finding detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FindingDetail" } } } } }
+            }
+        },
+        "/v1/exports": {
+            "get": {
+                "summary": "List generated exports",
+                "responses": { "200": { "description": "Exports", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ExportRecord" } } } } } }
+            },
+            "post": {
+                "summary": "Generate CSV or JSON compliance report with SHA-256 checksum",
+                "responses": { "201": { "description": "Created export", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportRecord" } } } } }
+            }
+        },
+        "/v1/exports/{id}/download": {
+            "get": {
+                "summary": "Download generated export report",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Export file" } }
+            }
+        },
+        "/v1/jobs": {
+            "get": {
+                "summary": "List background job runs",
+                "responses": { "200": { "description": "Jobs", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/JobRun" } } } } } }
+            }
+        },
+        "/v1/audit-events": {
+            "get": {
+                "summary": "List immutable audit trail events",
+                "responses": { "200": { "description": "Audit events", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } } } } } }
+            }
+        },
+        "/v1/ai/status": {
+            "get": {
+                "summary": "Get AI provider status",
+                "responses": { "200": { "description": "AI status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AIStatus" } } } } }
+            }
+        },
+        "/v1/ai/config": {
+            "put": {
+                "summary": "Update AI provider configuration with encrypted API key (admin)",
+                "responses": { "200": { "description": "Updated AI status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AIStatus" } } } } }
+            }
+        },
+        "/v1/ai/redact-preview": {
+            "post": {
+                "summary": "Preview Indian PII redaction (Aadhaar Verhoeff, PAN, GSTIN, Email, Phone)",
+                "responses": { "200": { "description": "Redaction preview" } }
+            }
+        },
+        "/v1/ai/explain-finding/{id}": {
+            "post": {
+                "summary": "Generate assistive grounded explanation of a finding",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Explanation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExplainFindingResponse" } } } } }
+            }
+        },
+        "/v1/ai/suggest-mappings": {
+            "post": {
+                "summary": "Suggest control mappings from redacted policy text",
+                "responses": { "200": { "description": "Suggestions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MappingSuggestionResponse" } } } } }
+            }
+        }
+    })
+}
+
+fn schemas_identity_and_posture() -> Value {
+    json!({
+        "AuthStatus": {
+            "type": "object",
+            "required": ["bootstrapped", "edition"],
+            "properties": {
+                "bootstrapped": { "type": "boolean" },
+                "edition": { "type": "string" }
+            }
+        },
+        "User": {
+            "type": "object",
+            "required": ["id", "org_id", "default_entity_id", "email", "full_name", "role", "is_active", "created_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "org_id": { "type": "string" },
+                "default_entity_id": { "type": "string" },
+                "email": { "type": "string" },
+                "full_name": { "type": "string" },
+                "role": { "type": "string", "enum": ["admin", "editor", "viewer"] },
+                "is_active": { "type": "boolean" },
+                "last_login_at": { "type": ["string", "null"] },
+                "created_at": { "type": "string" }
+            }
+        },
+        "LoginResponse": {
+            "type": "object",
+            "required": ["access_token", "token_type", "user"],
+            "properties": {
+                "access_token": { "type": "string" },
+                "token_type": { "type": "string" },
+                "user": { "$ref": "#/components/schemas/User" }
+            }
+        },
+        "AuditEvent": {
+            "type": "object",
+            "required": ["id", "org_id", "actor", "action", "target", "metadata_json", "at"],
+            "properties": {
+                "id": { "type": "string" },
+                "org_id": { "type": "string" },
+                "entity_id": { "type": ["string", "null"] },
+                "actor": { "type": "string" },
+                "action": { "type": "string" },
+                "target": { "type": "string" },
+                "metadata_json": { "type": "object" },
+                "at": { "type": "string" }
+            }
+        },
+        "FrameworkSummary": {
+            "type": "object",
+            "required": ["framework", "framework_version", "control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "Overview": {
+            "type": "object",
+            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "recent_audit_events"],
+            "properties": {
+                "organization_name": { "type": "string" },
+                "entity_name": { "type": "string" },
+                "edition": { "type": "string" },
+                "overall_posture_score": { "type": "number" },
+                "total_controls": { "type": "integer" },
+                "total_findings": { "type": "integer" },
+                "status_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+                "severity_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+                "plugin_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } },
+                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } }
+            }
+        }
+    })
+}
+
+fn schemas_plugins_and_findings() -> Value {
+    json!({
+        "PluginInstance": {
+            "type": "object",
+            "required": ["id", "org_id", "entity_id", "plugin_id", "plugin_version", "display_name", "config", "configured_secret_fields", "status", "enabled", "created_at", "updated_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "org_id": { "type": "string" },
+                "entity_id": { "type": "string" },
+                "plugin_id": { "type": "string" },
+                "plugin_version": { "type": "string" },
+                "display_name": { "type": "string" },
+                "config": { "type": "object" },
+                "configured_secret_fields": { "type": "array", "items": { "type": "string" } },
+                "schedule_cron": { "type": ["string", "null"] },
+                "status": { "type": "string" },
+                "last_error": { "type": ["string", "null"] },
+                "last_health_check_at": { "type": ["string", "null"] },
+                "last_collected_at": { "type": ["string", "null"] },
+                "enabled": { "type": "boolean" },
+                "created_at": { "type": "string" },
+                "updated_at": { "type": "string" }
+            }
+        },
+        "Control": {
+            "type": "object",
+            "required": ["id", "plugin_id", "control_id", "framework", "framework_version", "title", "description", "category", "severity", "requires", "max_evidence_age_hours", "rule", "citations", "remediation", "owner_role_hint"],
+            "properties": {
+                "id": { "type": "string" },
+                "plugin_id": { "type": "string" },
+                "control_id": { "type": "string" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "title": { "type": "string" },
+                "description": { "type": "string" },
+                "category": { "type": "string" },
+                "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+                "requires": { "type": "array", "items": { "type": "string" } },
+                "max_evidence_age_hours": { "type": "integer" },
+                "rule": { "type": "object" },
+                "manual_evidence": { "type": ["object", "null"] },
+                "citations": { "type": "array", "items": { "type": "object" } },
+                "remediation": { "type": "string" },
+                "owner_role_hint": { "type": "string" }
+            }
+        },
+        "EvidenceRecord": {
+            "type": "object",
+            "required": ["id", "org_id", "entity_id", "schema_version", "source_plugin_id", "evidence_type", "resource_id", "resource_name", "collection_status", "raw", "normalized", "content_hash", "collected_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "org_id": { "type": "string" },
+                "entity_id": { "type": "string" },
+                "plugin_instance_id": { "type": ["string", "null"] },
+                "schema_version": { "type": "string" },
+                "source_plugin_id": { "type": "string" },
+                "evidence_type": { "type": "string" },
+                "resource_id": { "type": "string" },
+                "resource_name": { "type": "string" },
+                "collection_status": { "type": "string" },
+                "collection_error": { "type": ["string", "null"] },
+                "raw": { "type": "object" },
+                "normalized": { "type": "object" },
+                "content_hash": { "type": "string" },
+                "supersedes_id": { "type": ["string", "null"] },
+                "collected_at": { "type": "string" }
+            }
+        },
+        "ManualEvidence": {
+            "type": "object",
+            "required": ["id", "control_id", "title", "document_ref", "file_type", "summary", "content_hash", "submitted_by", "created_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "control_id": { "type": "string" },
+                "title": { "type": "string" },
+                "document_ref": { "type": "string" },
+                "file_type": { "type": "string" },
+                "summary": { "type": "string" },
+                "content_hash": { "type": "string" },
+                "submitted_by": { "type": "string" },
+                "expires_at": { "type": ["string", "null"] },
+                "storage_key": { "type": ["string", "null"] },
+                "original_filename": { "type": ["string", "null"] },
+                "mime_type": { "type": ["string", "null"] },
+                "size_bytes": { "type": ["integer", "null"] },
+                "created_at": { "type": "string" }
+            }
+        },
+        "Finding": {
+            "type": "object",
+            "required": ["id", "org_id", "entity_id", "framework", "framework_version", "control_id", "control_title", "severity", "resource_id", "status", "reason", "remediation", "evidence_ids", "details", "triage_note", "first_seen", "last_seen"],
+            "properties": {
+                "id": { "type": "string" },
+                "org_id": { "type": "string" },
+                "entity_id": { "type": "string" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_id": { "type": "string" },
+                "control_title": { "type": "string" },
+                "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+                "resource_id": { "type": "string" },
+                "status": { "type": "string", "enum": ["pass", "fail", "partial", "unknown"] },
+                "reason": { "type": "string" },
+                "remediation": { "type": "string" },
+                "evidence_ids": { "type": "array", "items": { "type": "string" } },
+                "details": { "type": "object" },
+                "owner_user_id": { "type": ["string", "null"] },
+                "triage_note": { "type": "string" },
+                "first_seen": { "type": "string" },
+                "last_seen": { "type": "string" }
+            }
+        },
+        "FindingDetail": {
+            "type": "object",
+            "allOf": [
+                { "$ref": "#/components/schemas/Finding" },
+                {
+                    "type": "object",
+                    "required": ["history", "evidence", "citations"],
+                    "properties": {
+                        "history": { "type": "array", "items": { "type": "object" } },
+                        "evidence": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } },
+                        "citations": { "type": "array", "items": { "type": "object" } }
+                    }
+                }
+            ]
+        }
+    })
+}
+
+fn schemas_exports_jobs_ai() -> Value {
+    json!({
+        "ExportRecord": {
+            "type": "object",
+            "required": ["id", "scope", "format", "status", "created_by", "checksum", "row_count", "created_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "scope": { "type": "object" },
+                "format": { "type": "string", "enum": ["csv", "json"] },
+                "status": { "type": "string" },
+                "created_by": { "type": "string" },
+                "checksum": { "type": "string" },
+                "row_count": { "type": "integer" },
+                "created_at": { "type": "string" }
+            }
+        },
+        "JobRun": {
+            "type": "object",
+            "required": ["id", "job_type", "idempotency_key", "status", "attempts", "result_summary", "created_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "job_type": { "type": "string" },
+                "target_id": { "type": ["string", "null"] },
+                "idempotency_key": { "type": "string" },
+                "status": { "type": "string" },
+                "attempts": { "type": "integer" },
+                "result_summary": { "type": "object" },
+                "error_message": { "type": ["string", "null"] },
+                "started_at": { "type": ["string", "null"] },
+                "finished_at": { "type": ["string", "null"] },
+                "created_at": { "type": "string" }
+            }
+        },
+        "AIStatus": {
+            "type": "object",
+            "required": ["configured", "source", "provider", "model", "base_url", "has_api_key", "enabled", "assistive_only", "local_model_supported"],
+            "properties": {
+                "configured": { "type": "boolean" },
+                "source": { "type": "string" },
+                "provider": { "type": "string" },
+                "model": { "type": "string" },
+                "base_url": { "type": "string" },
+                "has_api_key": { "type": "boolean" },
+                "enabled": { "type": "boolean" },
+                "assistive_only": { "type": "boolean" },
+                "local_model_supported": { "type": "boolean" }
+            }
+        },
+        "MappingSuggestionResponse": {
+            "type": "object",
+            "required": ["assistive_only", "requires_human_confirmation", "mode", "note", "suggestions", "retrieved_clauses", "pii_redacted_counts"],
+            "properties": {
+                "assistive_only": { "type": "boolean" },
+                "requires_human_confirmation": { "type": "boolean" },
+                "mode": { "type": "string" },
+                "model": { "type": ["string", "null"] },
+                "note": { "type": "string" },
+                "suggestions": { "type": "array", "items": { "type": "object" } },
+                "retrieved_clauses": { "type": "array", "items": { "type": "object" } },
+                "pii_redacted_counts": { "type": "object", "additionalProperties": { "type": "integer" } }
+            }
+        },
+        "ExplainFindingResponse": {
+            "type": "object",
+            "required": ["assistive_only", "mode", "provider", "explanation", "citations", "pii_redacted_counts"],
+            "properties": {
+                "assistive_only": { "type": "boolean" },
+                "mode": { "type": "string" },
+                "provider": { "type": "string" },
+                "model": { "type": ["string", "null"] },
+                "explanation": { "type": "string" },
+                "citations": { "type": "array", "items": { "type": "object" } },
+                "pii_redacted_counts": { "type": "object", "additionalProperties": { "type": "integer" } }
+            }
+        }
+    })
+}
+
+pub fn generate_openapi_spec() -> Value {
+    let mut paths = Map::new();
+    insert_all(&mut paths, paths_health_and_auth());
+    insert_all(&mut paths, paths_overview_and_plugins());
+    insert_all(&mut paths, paths_evidence_findings_ai());
+
+    let mut schemas = Map::new();
+    insert_all(&mut schemas, schemas_identity_and_posture());
+    insert_all(&mut schemas, schemas_plugins_and_findings());
+    insert_all(&mut schemas, schemas_exports_jobs_ai());
+
+    json!({
+        "openapi": "3.1.0",
+        "info": {
+            "title": "Sampati Community Edition API",
+            "version": "0.1.0",
+            "description": "Local-first compliance automation engine API implemented in Rust (Axum + embedded SQLite + isolated JS/Rust subprocess plugins).",
+            "license": {
+                "name": "GNU AGPL-3.0-or-later"
+            }
+        },
+        "paths": Value::Object(paths),
+        "components": {
+            "schemas": Value::Object(schemas)
+        }
+    })
+}
