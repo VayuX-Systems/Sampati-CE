@@ -10,6 +10,8 @@ services:
       SAMPATI_DATABASE_PATH: /app/data/sampati.db
       SAMPATI_STORAGE_DIR: /app/data/evidence_blobs
       SAMPATI_PLUGINS_DIR: /app/plugins
+      SAMPATI_MARKETPLACE_ENABLED: ${SAMPATI_MARKETPLACE_ENABLED:-true}
+      SAMPATI_MARKETPLACE_INDEX_URL: ${SAMPATI_MARKETPLACE_INDEX_URL:-https://raw.githubusercontent.com/VayuX-Systems/sampati-sdk/main/marketplace/registry.json}
       SAMPATI_ENCRYPTION_KEYS: ${SAMPATI_ENCRYPTION_KEYS:?Set SAMPATI_ENCRYPTION_KEYS in .env}
       SAMPATI_JWT_SECRET: ${SAMPATI_JWT_SECRET:?Set SAMPATI_JWT_SECRET in .env (>=32 chars)}
       SAMPATI_CORS_ORIGINS: ${SAMPATI_CORS_ORIGINS:-http://localhost:3000}
@@ -21,7 +23,7 @@ services:
       SAMPATI_AI_API_KEY: ${SAMPATI_AI_API_KEY:-}
     volumes:
       - sampati_data:/app/data
-      - ${SAMPATI_HOST_PLUGINS_DIR:-./plugins}:/app/plugins
+      - sampati_plugins:/app/plugins
     ports:
       - "8000:8000"
     healthcheck:
@@ -48,3 +50,4 @@ services:
 
 volumes:
   sampati_data:
+  sampati_plugins:

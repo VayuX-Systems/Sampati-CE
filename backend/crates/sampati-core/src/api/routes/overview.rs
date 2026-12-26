@@ -44,26 +44,58 @@ pub struct ControlsQuery {
     pub framework: Option<String>,
 }
 
+fn merge_control_status(current: Option<&str>, next: &str) -> &'static str {
+    let cur = match current {
+        Some(s) => s,
+        None => {
+            return match next {
+                "fail" => "fail",
+                "partial" => "partial",
+                "pass" => "pass",
+                _ => "unknown",
+            };
+        }
+    };
+    if cur == "fail" || next == "fail" {
+        "fail"
+    } else if cur == "partial" || next == "partial" {
+        "partial"
+    } else if cur == "unknown" || next == "unknown" {
+        "unknown"
+    } else {
+        "pass"
+    }
+}
+
+#[derive(Default)]
+struct FrameworkTallies {
+    total: usize,
+    pass: usize,
+    fail: usize,
+    partial: usize,
+    unknown: usize,
+}
+
 fn compute_frameworks_summary(
     conn: &rusqlite::Connection,
     org_id: &str,
     entity_id: &str,
-) -> Result<(Vec<FrameworkSummary>, usize), ApiError> {
+) -> Result<(Vec<FrameworkSummary>, usize, usize), ApiError> {
     let mut ctrl_stmt = conn
-        .prepare("SELECT framework, framework_version, COUNT(*) FROM controls GROUP BY framework, framework_version ORDER BY framework")
+        .prepare("SELECT framework, framework_version, control_id FROM controls ORDER BY framework, control_id")
         .map_err(|e| ApiError::internal(format!("Failed querying framework controls: {e}")))?;
 
-    let ctrl_rows: Vec<(String, String, i64)> = ctrl_stmt
+    let ctrl_rows: Vec<(String, String, String)> = ctrl_stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .map_err(|e| ApiError::internal(format!("Failed mapping framework counts: {e}")))?
+        .map_err(|e| ApiError::internal(format!("Failed mapping framework controls: {e}")))?
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| ApiError::internal(format!("Failed collecting framework counts: {e}")))?;
+        .map_err(|e| ApiError::internal(format!("Failed collecting framework controls: {e}")))?;
     drop(ctrl_stmt);
 
     let mut finding_stmt = conn
-        .prepare("SELECT framework, status, COUNT(*) FROM findings WHERE org_id = ?1 AND entity_id = ?2 GROUP BY framework, status")
+        .prepare("SELECT framework, control_id, status FROM findings WHERE org_id = ?1 AND entity_id = ?2")
         .map_err(|e| ApiError::internal(format!("Failed querying framework findings: {e}")))?;
-    let f_rows: Vec<(String, String, i64)> = finding_stmt
+    let f_rows: Vec<(String, String, String)> = finding_stmt
         .query_map(params![org_id, entity_id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
@@ -71,42 +103,51 @@ fn compute_frameworks_summary(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting framework findings: {e}")))?;
 
-    let mut by_fw: HashMap<String, (usize, usize, usize, usize)> = HashMap::new();
-    for (fw, st, cnt) in f_rows {
-        let entry = by_fw.entry(fw).or_default();
-        let n = usize::try_from(cnt.max(0)).unwrap_or(0);
-        match st.as_str() {
-            "pass" => entry.0 += n,
-            "fail" => entry.1 += n,
-            "partial" => entry.2 += n,
-            _ => entry.3 += n,
+    let mut control_status: HashMap<(String, String), &'static str> = HashMap::new();
+    for (fw, cid, st) in f_rows {
+        let prev = control_status.get(&(fw.clone(), cid.clone())).copied();
+        control_status.insert((fw, cid), merge_control_status(prev, &st));
+    }
+
+    let mut by_fw: BTreeMap<(String, String), FrameworkTallies> = BTreeMap::new();
+    for (fw, fw_ver, cid) in ctrl_rows {
+        let st = control_status
+            .get(&(fw.clone(), cid))
+            .copied()
+            .unwrap_or("unknown");
+        let entry = by_fw.entry((fw, fw_ver)).or_default();
+        entry.total += 1;
+        match st {
+            "pass" => entry.pass += 1,
+            "fail" => entry.fail += 1,
+            "partial" => entry.partial += 1,
+            _ => entry.unknown += 1,
         }
     }
 
     let mut total_controls = 0usize;
+    let mut total_pass_controls = 0usize;
     let mut out = Vec::new();
-    for (fw, fw_ver, c_cnt) in ctrl_rows {
-        let cc = usize::try_from(c_cnt.max(0)).unwrap_or(0);
-        total_controls += cc;
-        let (p, f, par, u) = by_fw.get(&fw).copied().unwrap_or((0, 0, 0, 0));
-        let denom = p + f + par + u;
-        let score = if denom > 0 {
-            ((p as f64) * 100.0 / (denom as f64) * 10.0).round() / 10.0
+    for ((fw, fw_ver), t) in by_fw {
+        total_controls += t.total;
+        total_pass_controls += t.pass;
+        let score = if t.total > 0 {
+            ((t.pass as f64) * 100.0 / (t.total as f64) * 10.0).round() / 10.0
         } else {
             0.0
         };
         out.push(FrameworkSummary {
             framework: fw,
             framework_version: fw_ver,
-            control_count: cc,
-            pass_count: p,
-            fail_count: f,
-            partial_count: par,
-            unknown_count: u,
+            control_count: t.total,
+            pass_count: t.pass,
+            fail_count: t.fail,
+            partial_count: t.partial,
+            unknown_count: t.unknown,
             posture_score: score,
         });
     }
-    Ok((out, total_controls))
+    Ok((out, total_controls, total_pass_controls))
 }
 
 pub async fn overview(
@@ -131,7 +172,7 @@ pub async fn overview(
         )
         .unwrap_or_else(|_| state.settings.default_entity_name.clone());
 
-    let (frameworks, total_controls) =
+    let (frameworks, total_controls, total_pass_controls) =
         compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)?;
 
     let mut status_counts = BTreeMap::from([
@@ -165,9 +206,8 @@ pub async fn overview(
         *severity_counts.entry(sev).or_insert(0) += 1;
     }
 
-    let pass_total = *status_counts.get("pass").unwrap_or(&0);
-    let overall_posture_score = if total_findings > 0 {
-        ((pass_total as f64) * 100.0 / (total_findings as f64) * 10.0).round() / 10.0
+    let overall_posture_score = if total_controls > 0 {
+        ((total_pass_controls as f64) * 100.0 / (total_controls as f64) * 10.0).round() / 10.0
     } else {
         0.0
     };
@@ -240,7 +280,7 @@ pub async fn list_frameworks(
 ) -> Result<Json<Vec<FrameworkSummary>>, ApiError> {
     let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
-    let (frameworks, _) = compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)?;
+    let (frameworks, _, _) = compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)?;
     Ok(Json(frameworks))
 }
 

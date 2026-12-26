@@ -77,7 +77,8 @@
     "testHealth": "Test health",
     "collectNow": "Collect & evaluate",
     "rotateSecret": "Rotate secret",
-    "referenceBadge": "Contract fixture",
+    "marketplaceHeading": "Verified Plugin Marketplace",
+    "marketplaceSubtitle": "Discover commit-pinned, maintainer-reviewed plugins from sampati-sdk.",
     "readOnlyNote": "Least-privilege read-only permissions declared by manifest"
   },
   "evidence": {

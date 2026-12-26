@@ -31,6 +31,8 @@ pub struct Settings {
     pub ai_base_url: String,
     pub ai_timeout_seconds: u64,
     pub scheduler_enabled: bool,
+    pub marketplace_enabled: bool,
+    pub marketplace_index_url: String,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -93,6 +95,17 @@ impl Settings {
         if is_prod && jwt_secret.len() < 32 {
             return Err("SAMPATI_JWT_SECRET must be at least 32 characters".to_string());
         }
+        if is_prod
+            && (encryption_keys
+                .iter()
+                .any(|k| k.contains("replace-with-32-byte-base64"))
+                || jwt_secret.contains("replace-with-48-byte-random"))
+        {
+            return Err(
+                "Placeholder template secrets from .env.example cannot be used in staging/production"
+                    .to_string(),
+            );
+        }
 
         let auth_cookie_secure = env_bool("SAMPATI_AUTH_COOKIE_SECURE", is_prod);
         let cors_origins: Vec<String> = env_or("SAMPATI_CORS_ORIGINS", "http://localhost:3000")
@@ -148,6 +161,11 @@ impl Settings {
                 .unwrap_or(30)
                 .clamp(1, 120),
             scheduler_enabled: env_bool("SAMPATI_SCHEDULER_ENABLED", true),
+            marketplace_enabled: env_bool("SAMPATI_MARKETPLACE_ENABLED", true),
+            marketplace_index_url: env_or(
+                "SAMPATI_MARKETPLACE_INDEX_URL",
+                "https://raw.githubusercontent.com/VayuX-Systems/sampati-sdk/main/marketplace/registry.json",
+            ),
         })
     }
 
@@ -179,6 +197,11 @@ impl Settings {
             ai_base_url: String::new(),
             ai_timeout_seconds: 30,
             scheduler_enabled: false,
+            marketplace_enabled: true,
+            marketplace_index_url: format!(
+                "file://{}",
+                temp_dir.join("marketplace/registry.json").display()
+            ),
         }
     }
 }

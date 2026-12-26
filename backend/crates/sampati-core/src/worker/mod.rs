@@ -198,6 +198,14 @@ fn enqueue_scheduled_jobs(ctx: &WorkerContext) {
     }
 }
 
+fn prune_expired_revoked_tokens(ctx: &WorkerContext) {
+    let conn = ctx.db.lock();
+    let _ = conn.execute(
+        "DELETE FROM revoked_tokens WHERE expires_at < ?1",
+        params![now_iso()],
+    );
+}
+
 pub fn spawn_background_worker(ctx: WorkerContext) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut sched_interval = tokio::time::interval(Duration::from_secs(60));
@@ -206,6 +214,7 @@ pub fn spawn_background_worker(ctx: WorkerContext) -> tokio::task::JoinHandle<()
             tokio::select! {
                 _ = ctx.notify.notified() => {},
                 _ = sched_interval.tick() => {
+                    prune_expired_revoked_tokens(&ctx);
                     if ctx.scheduler_enabled {
                         enqueue_scheduled_jobs(&ctx);
                     }

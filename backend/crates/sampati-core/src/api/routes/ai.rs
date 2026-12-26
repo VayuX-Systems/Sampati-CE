@@ -66,7 +66,7 @@ pub async fn update_config(
         &conn,
         &scope,
         &state.keyring,
-        &user.id,
+        &user.email,
         &req.provider,
         &req.model,
         &req.base_url,

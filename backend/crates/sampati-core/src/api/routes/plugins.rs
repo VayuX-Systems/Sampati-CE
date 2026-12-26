@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::DateTime;
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -15,8 +15,13 @@ use crate::api::error::ApiError;
 use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
 use crate::core::crypto::store_encrypted_secret;
+use crate::core::marketplace::{fetch_marketplace_index, install_from_marketplace};
 use crate::core::pipeline::{
     collect_for_instance, load_plugin_instance_row, test_instance_connection,
+};
+use crate::core::plugin_installer::{
+    install_plugin_archive, install_yaml_compliance_pack, set_plugin_enabled,
+    sync_installed_plugins_table, uninstall_plugin,
 };
 use crate::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
 use crate::core::security::Role;
@@ -114,12 +119,87 @@ fn load_errors_to_vec(map: &HashMap<String, String>) -> Vec<BTreeMap<String, Str
         .collect()
 }
 
+#[derive(Debug, Deserialize)]
+pub struct InstallYamlPluginRequest {
+    pub manifest_yaml: String,
+    pub controls_yaml: String,
+    #[serde(default)]
+    pub laws: Vec<LawFileInput>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LawFileInput {
+    pub filename: String,
+    pub content: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TogglePluginRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InstallMarketplacePluginRequest {
+    pub plugin_id: String,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub allow_unverified: bool,
+}
+
+pub async fn marketplace_index(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    let res = fetch_marketplace_index(
+        state.settings.marketplace_enabled,
+        &state.settings.marketplace_index_url,
+        &state.settings.env,
+    )
+    .await;
+    Ok(Json(serde_json::to_value(&res).map_err(|e| {
+        ApiError::internal(format!("Failed serializing marketplace index: {e}"))
+    })?))
+}
+
+pub async fn marketplace_install(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<InstallMarketplacePluginRequest>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    if req.plugin_id.trim().is_empty() {
+        return Err(ApiError::bad_request("plugin_id is required"));
+    }
+
+    let (new_reg, record) = install_from_marketplace(
+        &state.settings.plugins_dir,
+        &state.db,
+        state.settings.marketplace_enabled,
+        &state.settings.marketplace_index_url,
+        &state.settings.env,
+        req.plugin_id.trim(),
+        req.version.as_deref(),
+        req.allow_unverified,
+        &user.email,
+        &user.org_id,
+        &user.entity_id,
+    )
+    .await
+    .map_err(ApiError::bad_request)?;
+    *state.registry.write().expect("registry poisoned") = new_reg;
+
+    Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
+}
+
 pub async fn catalog(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let _user = authenticate(&state, &headers)?;
-    let reg = state.registry.read().expect("registry poisoned");
+    let reg = state.registry.read().expect("registry poisoned").clone();
     let mut plugins: Vec<PluginManifest> = reg
         .platform_plugins
         .values()
@@ -128,9 +208,170 @@ pub async fn catalog(
         .collect();
     plugins.sort_by(|a, b| a.id.cmp(&b.id));
     let load_errors = load_errors_to_vec(&reg.load_errors);
+    let installed = {
+        let conn = state.db.lock();
+        sync_installed_plugins_table(&state.settings.plugins_dir, &conn, &reg)
+            .map_err(ApiError::internal)?
+    };
     Ok(Json(json!({
         "plugins": plugins,
         "load_errors": load_errors,
+        "installed": installed,
+    })))
+}
+
+pub async fn list_installed(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    let reg = state.registry.read().expect("registry poisoned").clone();
+    let conn = state.db.lock();
+    let installed = sync_installed_plugins_table(&state.settings.plugins_dir, &conn, &reg)
+        .map_err(ApiError::internal)?;
+    Ok(Json(json!(installed)))
+}
+
+pub async fn install_archive(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+
+    let mut filename = String::new();
+    let mut archive_bytes: Option<Vec<u8>> = None;
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| ApiError::bad_request(format!("Invalid multipart payload: {e}")))?
+    {
+        if field.name() == Some("file") {
+            filename = field.file_name().unwrap_or("plugin.tgz").to_string();
+            let data = field.bytes().await.map_err(|e| {
+                ApiError::bad_request(format!("Failed reading plugin archive: {e}"))
+            })?;
+            archive_bytes = Some(data.to_vec());
+        }
+    }
+
+    let bytes = archive_bytes
+        .ok_or_else(|| ApiError::bad_request("Missing uploaded archive field 'file'"))?;
+
+    let (new_reg, record) = {
+        let conn = state.db.lock();
+        install_plugin_archive(
+            &state.settings.plugins_dir,
+            &conn,
+            &filename,
+            &bytes,
+            &user.email,
+            Some(&user.org_id),
+            Some(&user.entity_id),
+        )
+        .map_err(ApiError::bad_request)?
+    };
+    *state.registry.write().expect("registry poisoned") = new_reg;
+
+    Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
+}
+
+pub async fn install_yaml(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<InstallYamlPluginRequest>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+
+    let laws: Vec<(String, String)> = req
+        .laws
+        .into_iter()
+        .map(|l| (l.filename, l.content))
+        .collect();
+
+    let (new_reg, record) = {
+        let conn = state.db.lock();
+        install_yaml_compliance_pack(
+            &state.settings.plugins_dir,
+            &conn,
+            &req.manifest_yaml,
+            &req.controls_yaml,
+            &laws,
+            &user.email,
+            Some(&user.org_id),
+            Some(&user.entity_id),
+        )
+        .map_err(ApiError::bad_request)?
+    };
+    *state.registry.write().expect("registry poisoned") = new_reg;
+
+    Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
+}
+
+pub async fn toggle_installed_plugin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(plugin_id): Path<String>,
+    Json(req): Json<TogglePluginRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    let reg = state.registry.read().expect("registry poisoned").clone();
+
+    let summary = {
+        let conn = state.db.lock();
+        set_plugin_enabled(
+            &state.settings.plugins_dir,
+            &conn,
+            &reg,
+            &plugin_id,
+            req.enabled,
+            &user.email,
+            &user.org_id,
+            &user.entity_id,
+        )
+        .map_err(ApiError::bad_request)?
+    };
+
+    Ok(Json(json!({
+        "plugin_id": plugin_id,
+        "enabled": req.enabled,
+        "synced_controls": summary.synced_controls,
+        "pruned_controls": summary.pruned_controls,
+    })))
+}
+
+pub async fn uninstall_installed_plugin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(plugin_id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    let current_reg = state.registry.read().expect("registry poisoned").clone();
+
+    let (next_reg, summary) = {
+        let conn = state.db.lock();
+        uninstall_plugin(
+            &state.settings.plugins_dir,
+            &conn,
+            &current_reg,
+            &plugin_id,
+            &user.email,
+            &user.org_id,
+            &user.entity_id,
+        )
+        .map_err(ApiError::bad_request)?
+    };
+    *state.registry.write().expect("registry poisoned") = next_reg;
+
+    Ok(Json(json!({
+        "uninstalled": plugin_id,
+        "pruned_controls": summary.pruned_controls,
+        "pruned_chunks": summary.pruned_chunks,
     })))
 }
 
@@ -144,12 +385,14 @@ pub async fn sync(
     let new_registry = discover_plugins(&state.settings.plugins_dir);
     let summary = {
         let conn = state.db.lock();
+        sync_installed_plugins_table(&state.settings.plugins_dir, &conn, &new_registry)
+            .map_err(ApiError::internal)?;
         let s = reconcile_compliance_plugins(&conn, &new_registry).map_err(ApiError::internal)?;
         let _ = append_audit_event(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
-            &user.id,
+            &user.email,
             "plugins.sync",
             "registry",
             json!({
@@ -260,6 +503,20 @@ pub async fn create_instance(
     let now = now_iso();
 
     let conn = state.db.lock();
+    let disabled: Option<i64> = conn
+        .query_row(
+            "SELECT enabled FROM installed_plugins WHERE plugin_id = ?1",
+            params![&manifest.id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| ApiError::internal(format!("Failed checking plugin enabled state: {e}")))?;
+    if disabled == Some(0) {
+        return Err(ApiError::bad_request(format!(
+            "Plugin '{}' is currently disabled in catalog; enable it before creating connections",
+            manifest.id
+        )));
+    }
     let mut secret_refs = HashMap::new();
     for (k, v) in &req.secrets {
         if !v.trim().is_empty() {
@@ -299,7 +556,7 @@ pub async fn create_instance(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
-        &user.id,
+        &user.email,
         "plugin.instance.create",
         &id,
         json!({"plugin_id": manifest.id, "display_name": req.display_name.trim()}),
@@ -380,7 +637,7 @@ pub async fn update_instance(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
-        &user.id,
+        &user.email,
         "plugin.instance.update",
         &id,
         json!({"enabled": next_enabled}),
@@ -419,7 +676,7 @@ pub async fn delete_instance(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
-        &user.id,
+        &user.email,
         "plugin.instance.delete",
         &id,
         json!({"plugin_id": existing.plugin_id}),
@@ -468,7 +725,7 @@ pub async fn rotate_secret(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
-        &user.id,
+        &user.email,
         "plugin.instance.rotate_secret",
         &id,
         json!({"field_name": req.field_name}),
@@ -495,7 +752,7 @@ pub async fn test_instance(
         &reg,
         state.executor.as_ref(),
         &id,
-        &user.id,
+        &user.email,
     )
     .await
     .map_err(ApiError::bad_request)?;
@@ -561,7 +818,7 @@ pub async fn collect_instance(
         state.executor.as_ref(),
         state.extensions.as_ref(),
         &id,
-        &user.id,
+        &user.email,
         true,
     )
     .await;

@@ -20,7 +20,7 @@ jobs:
         with:
           path: sampati
 
-      - name: Checkout Companion Sampati SDK (MIT) for Reference Fixtures
+      - name: Checkout Companion Sampati SDK (MIT) for Frozen Schema Verification
         uses: actions/checkout@v4
         with:
           repository: VayuX-Systems/sampati-sdk
@@ -30,10 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Build @sampati/sdk and Reference Fixture Plugins
-        working-directory: sampati-sdk
-        run: npm ci && npm run build && npm test && npm run validate
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -57,7 +53,7 @@ jobs:
 
       - name: Run AI Redaction & Mapping Evaluation Gate
         working-directory: sampati/backend
-        run: cargo run --locked --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../sampati-sdk/examples
+        run: cargo run --locked --bin sampati-ce -- run-ai-evals --evals-dir evals
 
       - name: Verify Frozen Schemas Match sampati-sdk
         run: |

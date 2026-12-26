@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: {
+    position: "bottom-right",
+  },
   async headers() {
     return [
       {

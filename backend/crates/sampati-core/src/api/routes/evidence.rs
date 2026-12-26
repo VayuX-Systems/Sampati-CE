@@ -13,6 +13,7 @@ use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
+use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::security::Role;
 use crate::core::storage::sanitize_filename;
 use crate::db::{EvidenceRow, ManualEvidenceRow, now_iso, parse_dt, parse_opt_dt};
@@ -209,40 +210,57 @@ pub async fn create_manual_evidence(
     );
     let content_hash = hex::encode(hasher.finalize());
 
-    let conn = state.db.lock();
-    conn.execute(
-        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, NULL, ?12)",
-        params![
-            &id,
-            &scope.org_id,
-            &scope.entity_id,
-            req.control_id.trim(),
-            req.title.trim(),
-            req.document_ref.trim(),
-            req.file_type.trim(),
-            req.summary.trim(),
-            &content_hash,
-            &user.email,
-            &exp_iso,
-            &now
-        ],
-    )
-    .map_err(|e| ApiError::internal(format!("Failed saving manual evidence: {e}")))?;
+    let ctrl_clean = req.control_id.trim().to_string();
+    {
+        let conn = state.db.lock();
+        conn.execute(
+            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, NULL, ?12)",
+            params![
+                &id,
+                &scope.org_id,
+                &scope.entity_id,
+                &ctrl_clean,
+                req.title.trim(),
+                req.document_ref.trim(),
+                req.file_type.trim(),
+                req.summary.trim(),
+                &content_hash,
+                &user.email,
+                &exp_iso,
+                &now
+            ],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed saving manual evidence: {e}")))?;
 
-    let _ = append_audit_event(
-        &conn,
-        &scope.org_id,
-        Some(&scope.entity_id),
-        &user.id,
-        "evidence.manual.create",
-        &id,
-        json!({"control_id": req.control_id, "document_ref": req.document_ref}),
-    );
+        let _ = append_audit_event(
+            &conn,
+            &scope.org_id,
+            Some(&scope.entity_id),
+            &user.email,
+            "evidence.manual.create",
+            &id,
+            json!({"control_id": &ctrl_clean, "document_ref": req.document_ref}),
+        );
+    }
+
+    let reg = state.registry.read().expect("registry poisoned").clone();
+    let control_ids = vec![ctrl_clean.clone()];
+    let _ = evaluate_controls_for_tenant(
+        &state.db,
+        &scope,
+        &reg,
+        state.executor.as_ref(),
+        state.extensions.as_ref(),
+        &user.email,
+        None,
+        Some(&control_ids),
+    )
+    .await;
 
     let out = ManualEvidenceRow {
         id,
-        control_id: req.control_id.trim().to_string(),
+        control_id: ctrl_clean,
         title: req.title.trim().to_string(),
         document_ref: req.document_ref.trim().to_string(),
         file_type: req.file_type.trim().to_string(),
@@ -357,40 +375,56 @@ pub async fn upload_manual_evidence(
     let exp_iso = expires_at.map(|d| d.to_rfc3339());
     let doc_ref = format!("upload://{original_filename}");
 
-    let conn = state.db.lock();
-    conn.execute(
-        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
-        params![
-            &id,
-            &scope.org_id,
-            &scope.entity_id,
-            &control_id,
-            &title,
-            &doc_ref,
-            &ext,
-            &summary,
-            &content_hash,
-            &user.email,
-            &exp_iso,
-            &storage_key,
-            &original_filename,
-            &mime_type,
-            size_bytes,
-            &now
-        ],
-    )
-    .map_err(|e| ApiError::internal(format!("Failed storing manual evidence upload: {e}")))?;
+    {
+        let conn = state.db.lock();
+        conn.execute(
+            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+            params![
+                &id,
+                &scope.org_id,
+                &scope.entity_id,
+                &control_id,
+                &title,
+                &doc_ref,
+                &ext,
+                &summary,
+                &content_hash,
+                &user.email,
+                &exp_iso,
+                &storage_key,
+                &original_filename,
+                &mime_type,
+                size_bytes,
+                &now
+            ],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed storing manual evidence upload: {e}")))?;
 
-    let _ = append_audit_event(
-        &conn,
-        &scope.org_id,
-        Some(&scope.entity_id),
-        &user.id,
-        "evidence.manual.upload",
-        &id,
-        json!({"control_id": control_id, "filename": original_filename, "sha256": content_hash}),
-    );
+        let _ = append_audit_event(
+            &conn,
+            &scope.org_id,
+            Some(&scope.entity_id),
+            &user.email,
+            "evidence.manual.upload",
+            &id,
+            json!({"control_id": control_id, "filename": original_filename, "sha256": content_hash}),
+        );
+    }
+
+    let reg = state.registry.read().expect("registry poisoned").clone();
+    let control_ids = vec![control_id.clone()];
+    let _ = evaluate_controls_for_tenant(
+        &state.db,
+        &scope,
+        &reg,
+        state.executor.as_ref(),
+        state.extensions.as_ref(),
+        &user.email,
+        None,
+        Some(&control_ids),
+    )
+    .await;
 
     Ok((
         StatusCode::CREATED,

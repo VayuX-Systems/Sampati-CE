@@ -15,7 +15,7 @@ Compliance infrastructure benefits from a single lightweight, fast, memory-safe 
    - Web dashboard (`sampati/frontend/`): Next.js 15 App Router, React 19, TypeScript, Tailwind CSS.
    - Plugin authoring (`sampati-sdk`): Official dual SDK in TypeScript/Node (`@sampati/sdk`) and Rust (`sampati-sdk`), communicating with `sampati-ce` strictly over the frozen v1 stdin/stdout JSON subprocess protocol.
 3. **Open-core repo boundary:**
-   - `VayuX-Systems/sampati-sdk` (**MIT**): Schemas, TypeScript & Rust SDKs, contract validator, reference fixture plugins.
+   - `VayuX-Systems/sampati-sdk` (**MIT**): Schemas, TypeScript & Rust SDKs, contract validator, security audit CLI, and pinned community marketplace registry.
    - `VayuX-Systems/sampati` (`sampati-ce`, **GNU AGPL-3.0**): Rust core engine, `/v1` API, Tokio worker, embedded SQLite schema, and Next.js dashboard.
    - `sampati-enterprise` (**Proprietary Commercial License — private**): Connects via `AppExtensionHooks` without modifying CE copyleft code.
 

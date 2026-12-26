@@ -74,6 +74,7 @@ pub struct UpdateUserRequest {
     pub role: Option<String>,
     pub is_active: Option<bool>,
     pub full_name: Option<String>,
+    pub new_password: Option<String>,
 }
 
 fn slugify(raw: &str) -> String {
@@ -190,7 +191,7 @@ pub fn bootstrap_admin_in_db(
         conn,
         &org_id,
         Some(&entity_id),
-        &user_id,
+        &clean_email,
         "auth.bootstrap",
         &user_id,
         json!({"email": clean_email, "org_name": org_name.trim()}),
@@ -359,7 +360,7 @@ pub async fn login(
             &conn,
             &org_id,
             Some(&entity_id),
-            &id,
+            &u_email,
             "auth.login",
             &id,
             json!({"email": u_email}),
@@ -424,7 +425,7 @@ pub async fn logout(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
-            &user.id,
+            &user.email,
             "auth.logout",
             &user.id,
             json!({}),
@@ -478,7 +479,7 @@ pub async fn change_password(
             &conn,
             &auth_user.org_id,
             Some(&auth_user.entity_id),
-            &auth_user.id,
+            &auth_user.email,
             "auth.change_password",
             &auth_user.id,
             json!({}),
@@ -607,7 +608,7 @@ pub async fn create_user(
         &conn,
         &auth_user.org_id,
         Some(&auth_user.entity_id),
-        &auth_user.id,
+        &auth_user.email,
         "users.create",
         &id,
         json!({"email": email, "role": role.as_str()}),
@@ -660,24 +661,50 @@ pub async fn update_user(
     }
 
     let now = now_iso();
-    conn.execute(
-        "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6",
-        params![
-            next_role.as_str(),
-            if next_active { 1i64 } else { 0i64 },
-            &next_name,
-            &now,
+    if let Some(ref raw_pwd) = req.new_password {
+        let new_hash = hash_password(raw_pwd).map_err(ApiError::bad_request)?;
+        conn.execute(
+            "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, password_hash = ?4, updated_at = ?5 WHERE id = ?6 AND org_id = ?7",
+            params![
+                next_role.as_str(),
+                if next_active { 1i64 } else { 0i64 },
+                &next_name,
+                &new_hash,
+                &now,
+                &target_id,
+                &auth_user.org_id
+            ],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed updating user password: {e}")))?;
+        let _ = append_audit_event(
+            &conn,
+            &auth_user.org_id,
+            Some(&auth_user.entity_id),
+            &auth_user.email,
+            "users.reset_password",
             &target_id,
-            &auth_user.org_id
-        ],
-    )
-    .map_err(|e| ApiError::internal(format!("Failed updating user: {e}")))?;
+            json!({"target_email": target.email}),
+        );
+    } else {
+        conn.execute(
+            "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6",
+            params![
+                next_role.as_str(),
+                if next_active { 1i64 } else { 0i64 },
+                &next_name,
+                &now,
+                &target_id,
+                &auth_user.org_id
+            ],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed updating user: {e}")))?;
+    }
 
     let _ = append_audit_event(
         &conn,
         &auth_user.org_id,
         Some(&auth_user.entity_id),
-        &auth_user.id,
+        &auth_user.email,
         "users.update",
         &target_id,
         json!({"role": next_role.as_str(), "is_active": next_active}),

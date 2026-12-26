@@ -6,30 +6,40 @@ import type { ConfigField, PluginManifest } from "@/lib/openapi.types";
 
 interface SchemaConfigFormProps {
   manifest: PluginManifest;
+  mode?: "create" | "edit";
+  initialDisplayName?: string;
+  initialConfig?: Record<string, unknown>;
+  initialScheduleCron?: string | null;
   submitting: boolean;
   onCancel: () => void;
   onSubmit: (payload: {
     display_name: string;
     config: Record<string, unknown>;
     secrets: Record<string, string>;
+    schedule_cron?: string | null;
   }) => Promise<void>;
 }
 
-/**
- * Dynamically renders a plugin configuration form directly from manifest.config_schema.
- * No per-plugin UI code ever lives in the dashboard.
- */
 export function SchemaConfigForm({
   manifest,
+  mode = "create",
+  initialDisplayName,
+  initialConfig,
+  initialScheduleCron,
   submitting,
   onCancel,
   onSubmit,
 }: SchemaConfigFormProps) {
-  const [displayName, setDisplayName] = useState(`${manifest.name}`);
+  const [displayName, setDisplayName] = useState(initialDisplayName || `${manifest.name}`);
+  const [scheduleCron, setScheduleCron] = useState(
+    initialScheduleCron !== undefined ? initialScheduleCron || "" : "0 */6 * * *"
+  );
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = {};
     for (const f of manifest.config_schema) {
-      if (!f.secret && f.default !== null && f.default !== undefined) {
+      if (!f.secret && initialConfig && initialConfig[f.name] !== undefined) {
+        initial[f.name] = initialConfig[f.name];
+      } else if (!f.secret && f.default !== null && f.default !== undefined) {
         initial[f.name] = f.default;
       } else if (f.type === "boolean") {
         initial[f.name] = false;
@@ -54,6 +64,9 @@ export function SchemaConfigForm({
     for (const f of manifest.config_schema) {
       const raw = values[f.name];
       if (f.secret) {
+        if (mode === "edit") {
+          continue;
+        }
         const str = String(raw ?? "");
         if (f.required && !str) {
           setError(`Field "${f.label}" is required.`);
@@ -82,7 +95,12 @@ export function SchemaConfigForm({
     }
 
     try {
-      await onSubmit({ display_name: displayName.trim() || manifest.name, config, secrets });
+      await onSubmit({
+        display_name: displayName.trim() || manifest.name,
+        config,
+        secrets,
+        schedule_cron: scheduleCron.trim() || null,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save connection");
     }
@@ -91,7 +109,7 @@ export function SchemaConfigForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="display_name" className="block text-sm font-semibold text-navy-700">
+        <label htmlFor="display_name" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
           Connection name
         </label>
         <input
@@ -100,19 +118,21 @@ export function SchemaConfigForm({
           required
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900 focus:border-navy-500"
+          className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:border-navy-500 focus:bg-white"
         />
       </div>
 
-      {manifest.config_schema.map((field) => (
+      {manifest.config_schema
+        .filter((f) => !(mode === "edit" && f.secret))
+        .map((field) => (
         <div key={field.name}>
           <label
             htmlFor={`cfg-${field.name}`}
-            className="flex items-center gap-1.5 text-sm font-semibold text-navy-700"
+            className="flex items-center gap-1.5 text-xs font-bold text-navy-800"
           >
             {field.secret && <Lock className="h-3.5 w-3.5 text-saffron-600" aria-hidden="true" />}
             <span>{field.label}</span>
-            {field.required && <span className="text-red-600">*</span>}
+            {field.required && <span className="text-rose-600">*</span>}
           </label>
           {field.description && (
             <p className="mt-0.5 text-xs text-slate-500">{field.description}</p>
@@ -124,7 +144,7 @@ export function SchemaConfigForm({
               required={field.required}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-navy-900"
             >
               <option value="">Select...</option>
               {field.options.map((opt) => (
@@ -152,7 +172,7 @@ export function SchemaConfigForm({
               placeholder={field.placeholder ?? ""}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:bg-white"
             />
           ) : (
             <input
@@ -169,27 +189,41 @@ export function SchemaConfigForm({
               required={field.required}
               min={field.min_value ?? undefined}
               max={field.max_value ?? undefined}
-              placeholder={field.placeholder ?? (field.secret ? "Stored encrypted at rest" : "")}
+              placeholder={field.placeholder ?? (field.secret ? "Stored encrypted at rest (AES-256-GCM)" : "")}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:bg-white"
             />
           )}
         </div>
       ))}
 
+      <div>
+        <label htmlFor="schedule_cron" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
+          Scheduled collection cadence (UTC)
+        </label>
+        <input
+          id="schedule_cron"
+          type="text"
+          placeholder="0 */6 * * * (leave blank to disable cron)"
+          value={scheduleCron}
+          onChange={(e) => setScheduleCron(e.target.value)}
+          className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 font-mono text-xs text-navy-900 focus:border-navy-500 focus:bg-white"
+        />
+      </div>
+
       {manifest.permissions.length > 0 && (
-        <div className="rounded-lg border border-navy-100 bg-navy-50/70 p-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-navy-700">
+        <div className="rounded-xl border border-navy-200/80 bg-navy-50/70 p-3.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
             Declared read-only permissions
           </div>
-          <ul className="mt-1.5 space-y-1 text-xs text-navy-800">
+          <ul className="mt-2 space-y-1.5 text-xs text-navy-900">
             {manifest.permissions.map((perm) => (
-              <li key={perm.scope}>
-                <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-navy-700">
+              <li key={perm.scope} className="flex flex-wrap items-center gap-1.5">
+                <code className="rounded-md border border-navy-200/70 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy-700">
                   {perm.scope}
-                </code>{" "}
-                — {perm.reason}
+                </code>
+                <span className="text-slate-600">— {perm.reason}</span>
               </li>
             ))}
           </ul>
@@ -197,7 +231,7 @@ export function SchemaConfigForm({
       )}
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800">
           {error}
         </div>
       )}
@@ -206,16 +240,16 @@ export function SchemaConfigForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
+          className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
         >
-          {submitting ? "Connecting..." : "Save connection"}
+          {submitting ? "Saving..." : mode === "edit" ? "Update configuration" : "Save connection"}
         </button>
       </div>
     </form>

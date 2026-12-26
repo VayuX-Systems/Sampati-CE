@@ -637,12 +637,27 @@ pub fn reconcile_compliance_plugins(
 ) -> Result<SyncSummary, String> {
     let now = now_iso();
 
+    let disabled_plugins: HashSet<String> = {
+        let mut stmt = conn
+            .prepare("SELECT plugin_id FROM installed_plugins WHERE enabled = 0")
+            .map_err(|e| format!("Failed checking disabled plugins: {e}"))?;
+        let items: Vec<String> = stmt
+            .query_map([], |r| r.get(0))
+            .map_err(|e| format!("Failed mapping disabled plugins: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Failed collecting disabled plugins: {e}"))?;
+        items.into_iter().collect()
+    };
+
     let mut active_controls: HashMap<(String, String, String), (&str, &ControlDefinition)> =
         HashMap::new();
     let mut active_frameworks: HashSet<String> = HashSet::new();
     let mut chunks_by_framework: BTreeMap<String, Vec<&LawChunkSpec>> = BTreeMap::new();
 
     for (plugin_id, plugin) in &registry.compliance_plugins {
+        if disabled_plugins.contains(plugin_id) {
+            continue;
+        }
         if let Some(fw) = &plugin.manifest.framework {
             active_frameworks.insert(fw.clone());
         }

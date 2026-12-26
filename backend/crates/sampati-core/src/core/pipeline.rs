@@ -100,6 +100,20 @@ pub async fn test_instance_connection(
     let (instance, secrets) = {
         let conn = db.lock();
         let instance = load_plugin_instance_row(&conn, scope, instance_id)?;
+        let plugin_enabled: Option<i64> = conn
+            .query_row(
+                "SELECT enabled FROM installed_plugins WHERE plugin_id = ?1",
+                params![&instance.plugin_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .unwrap_or(None);
+        if !instance.enabled || plugin_enabled == Some(0) {
+            return Err(format!(
+                "Plugin instance '{}' or plugin '{}' is disabled",
+                instance.display_name, instance.plugin_id
+            ));
+        }
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };
@@ -234,6 +248,20 @@ pub async fn collect_for_instance(
     let (instance, secrets) = {
         let conn = db.lock();
         let instance = load_plugin_instance_row(&conn, scope, instance_id)?;
+        let plugin_enabled: Option<i64> = conn
+            .query_row(
+                "SELECT enabled FROM installed_plugins WHERE plugin_id = ?1",
+                params![&instance.plugin_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .unwrap_or(None);
+        if !instance.enabled || plugin_enabled == Some(0) {
+            return Err(format!(
+                "Plugin instance '{}' or plugin '{}' is disabled",
+                instance.display_name, instance.plugin_id
+            ));
+        }
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };

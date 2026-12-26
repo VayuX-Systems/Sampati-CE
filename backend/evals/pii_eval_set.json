@@ -16,7 +16,7 @@
   },
   {
     "id": "pii-004",
-    "text": "Reach DPO at privacy@acme-india.example or +91 9876543210.",
+    "text": "Reach DPO at privacy@example.in or +91 9876543210.",
     "expected_counts": { "EMAIL": 1, "PHONE_IN": 1 }
   },
   {

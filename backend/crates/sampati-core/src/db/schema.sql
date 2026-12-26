@@ -282,3 +282,22 @@ CREATE TABLE IF NOT EXISTS ai_provider_configs (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS installed_plugins (
+    plugin_id TEXT PRIMARY KEY,
+    plugin_type TEXT NOT NULL,
+    dir_name TEXT NOT NULL UNIQUE,
+    source TEXT NOT NULL DEFAULT 'filesystem',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    version TEXT NOT NULL,
+    name TEXT NOT NULL,
+    installed_by TEXT NOT NULL,
+    installed_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    repository_url TEXT,
+    commit_sha TEXT,
+    artifact_sha256 TEXT,
+    manifest_sha256 TEXT,
+    verified_by TEXT,
+    verified_at TEXT
+);

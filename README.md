@@ -11,7 +11,7 @@ India-first, local-first open-core compliance automation platform (**GNU AGPL-3.
 | Repository | License | Purpose |
 |---|---|---|
 | **`sampati` / `sampati-ce`** *(this repo)* | **GNU AGPL-3.0** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), CSV/JSON exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
-| [`sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`), secret redaction & resilience utilities, and TypeScript/YAML reference plugins. |
+| [`sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `sampati-enterprise` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
 ---
@@ -55,14 +55,14 @@ openssl rand -base64 48
 docker compose up --build -d
 ```
 
-Open `http://localhost:3000` to initialize your organization and first admin user (clean production boot — zero demo plugins or pre-filled secrets). Mount compiled plugin directories into `/app/plugins` inside the `core` container (or set `SAMPATI_HOST_PLUGINS_DIR` in `.env`).
+Open `http://localhost:3000` to complete **First-Run Setup** (initialize your organization and admin account on a completely clean production database — zero preloaded demo plugins or fake data), then install platform or compliance plugins directly from the **Plugins** page via the verified Marketplace, `.tar.gz`/`.zip` package upload, or declarative YAML pack upload (persisted in `sampati_plugins:/app/plugins`).
 
 ---
 
 ## Local Development
 
 ```bash
-# Companion SDK & reference fixtures (optional sibling checkout for integration tests)
+# Companion SDK & Marketplace validator (optional sibling checkout)
 cd ../sampati-sdk && npm ci && npm run build && npm test && npm run validate && cd ../sampati
 
 # Backend (Rust core engine + CLI)
@@ -70,7 +70,7 @@ cd backend
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../../sampati-sdk/examples
+cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals
 
 # Export OpenAPI spec & regenerate typed frontend definitions
 cd .. && make gen-api

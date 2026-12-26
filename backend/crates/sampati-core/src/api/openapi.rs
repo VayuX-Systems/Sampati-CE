@@ -124,10 +124,52 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Control", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Control" } } } } }
             }
         },
+        "/v1/marketplace": {
+            "get": {
+                "summary": "Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings)",
+                "responses": { "200": { "description": "Marketplace index" } }
+            }
+        },
+        "/v1/marketplace/install": {
+            "post": {
+                "summary": "Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin)",
+                "responses": { "201": { "description": "Installed Marketplace plugin" } }
+            }
+        },
         "/v1/plugins/catalog": {
             "get": {
-                "summary": "List discovered platform and compliance plugin manifests",
+                "summary": "List discovered platform and compliance plugin manifests plus installation metadata",
                 "responses": { "200": { "description": "Plugin catalog" } }
+            }
+        },
+        "/v1/plugins/catalog/{plugin_id}": {
+            "patch": {
+                "summary": "Enable or disable an installed platform or compliance plugin persistently (admin)",
+                "parameters": [{ "name": "plugin_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Updated plugin state" } }
+            },
+            "delete": {
+                "summary": "Uninstall and remove a plugin package persistently from disk and database (admin)",
+                "parameters": [{ "name": "plugin_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Uninstalled summary" } }
+            }
+        },
+        "/v1/plugins/installed": {
+            "get": {
+                "summary": "List installed plugin records with persistence source and status",
+                "responses": { "200": { "description": "Installed plugins" } }
+            }
+        },
+        "/v1/plugins/install": {
+            "post": {
+                "summary": "Install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin)",
+                "responses": { "201": { "description": "Installed plugin" } }
+            }
+        },
+        "/v1/plugins/install-yaml": {
+            "post": {
+                "summary": "Install a declarative YAML compliance pack persistently (admin)",
+                "responses": { "201": { "description": "Installed YAML compliance pack" } }
             }
         },
         "/v1/plugins/sync": {

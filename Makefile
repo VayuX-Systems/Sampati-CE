@@ -18,7 +18,7 @@ backend-test:
 	cd backend && cargo test
 
 ai-evals:
-	cd backend && cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../../sampati-sdk/examples
+	cd backend && cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals
 
 gen-api:
 	cd backend && cargo run --bin sampati-ce -- export-openapi --out ../docs/openapi.json

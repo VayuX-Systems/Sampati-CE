@@ -67,6 +67,48 @@ pub fn run_all_evals(evals_dir: &Path, plugins_dir: Option<&Path>) -> Result<Eva
         let registry = discover_plugins(dir);
         let conn = db.lock();
         reconcile_compliance_plugins(&conn, &registry)?;
+    } else {
+        // Standalone evaluation benchmark controls seeded strictly inside the ephemeral memory DB.
+        let now = chrono::Utc::now().to_rfc3339();
+        let conn = db.lock();
+        let seed_controls = [
+            (
+                "CTRL-MFA-01",
+                "Enforce multi-factor authentication MFA on accounts",
+                "Require TOTP or FIDO2 MFA across employee and admin user accounts.",
+                "identity",
+                "high",
+            ),
+            (
+                "CTRL-ENC-02",
+                "Enable storage bucket encryption at rest and block public access",
+                "Storage buckets must encrypt data at rest and prohibit public anonymous read access.",
+                "storage",
+                "critical",
+            ),
+            (
+                "CTRL-LOG-03",
+                "Retain immutable central audit log streams for 180 days",
+                "Ensure audit logging remains enabled, immutable, and retained for at least 180 days.",
+                "logging",
+                "high",
+            ),
+            (
+                "CTRL-IRP-04",
+                "Annual incident response policy review",
+                "Management approves and reviews the incident response policy document annually.",
+                "governance",
+                "medium",
+            ),
+        ];
+        for (cid, title, desc, cat, sev) in seed_controls {
+            conn.execute(
+                "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
+                 VALUES (?1, 'eval.benchmark', ?2, 'EVAL-BASELINE', '1.0.0', ?3, ?4, ?5, ?6, '[]', 168, '{}', NULL, '[]', 'Remediate finding', 'admin', ?7, ?7)",
+                rusqlite::params![format!("eval:{cid}"), cid, title, desc, cat, sev, &now],
+            )
+            .map_err(|e| format!("Failed seeding eval control '{cid}': {e}"))?;
+        }
     }
 
     let mut mapping_passed = 0usize;

@@ -15,6 +15,7 @@ use tokio::sync::Notify;
 use crate::config::Settings;
 use crate::core::crypto::KeyRing;
 use crate::core::extensions::{AppExtensionHooks, NoopExtensionHooks};
+use crate::core::plugin_installer::sync_installed_plugins_table;
 use crate::core::plugin_loader::{
     PluginExecutor, PluginRegistry, SubprocessPluginExecutor, discover_plugins,
     reconcile_compliance_plugins,
@@ -55,6 +56,7 @@ impl AppState {
         let registry = discover_plugins(&settings.plugins_dir);
         {
             let conn = db.lock();
+            sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
             reconcile_compliance_plugins(&conn, &registry)?;
         }
 
@@ -88,7 +90,7 @@ impl AppState {
 }
 
 pub fn build_router(state: AppState) -> Router {
-    let body_limit = state.settings.max_upload_bytes.saturating_add(1024 * 1024);
+    let body_limit = state.settings.max_upload_bytes.max(55 * 1024 * 1024);
 
     Router::new()
         // Health & Metrics
@@ -118,8 +120,30 @@ pub fn build_router(state: AppState) -> Router {
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
         )
-        // Plugins
+        // Marketplace & Plugins
+        .route("/v1/marketplace", get(routes::plugins::marketplace_index))
+        .route(
+            "/v1/marketplace/install",
+            post(routes::plugins::marketplace_install),
+        )
         .route("/v1/plugins/catalog", get(routes::plugins::catalog))
+        .route(
+            "/v1/plugins/catalog/{plugin_id}",
+            patch(routes::plugins::toggle_installed_plugin)
+                .delete(routes::plugins::uninstall_installed_plugin),
+        )
+        .route(
+            "/v1/plugins/installed",
+            get(routes::plugins::list_installed),
+        )
+        .route(
+            "/v1/plugins/install",
+            post(routes::plugins::install_archive),
+        )
+        .route(
+            "/v1/plugins/install-yaml",
+            post(routes::plugins::install_yaml),
+        )
         .route("/v1/plugins/sync", post(routes::plugins::sync))
         .route(
             "/v1/plugins/instances",

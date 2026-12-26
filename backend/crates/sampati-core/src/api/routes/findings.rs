@@ -197,7 +197,7 @@ pub async fn evaluate_all(
         &reg,
         state.executor.as_ref(),
         state.extensions.as_ref(),
-        &user.id,
+        &user.email,
         None,
         None,
     )
@@ -274,7 +274,7 @@ pub async fn update_finding(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
-        &user.id,
+        &user.email,
         "finding.update",
         &id,
         json!({"owner_user_id": next_owner}),
@@ -306,7 +306,7 @@ pub async fn recheck_finding(
         &reg,
         state.executor.as_ref(),
         state.extensions.as_ref(),
-        &user.id,
+        &user.email,
         Some(&framework),
         Some(&control_ids),
     )

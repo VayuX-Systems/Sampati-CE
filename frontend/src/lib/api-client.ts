@@ -8,10 +8,12 @@ import type {
   ExportRecord,
   Finding,
   FindingDetail,
+  InstalledPluginRecord,
   JobRun,
   LoginResponse,
   ManualEvidence,
   MappingSuggestionResponse,
+  MarketplaceFetchResponse,
   Overview,
   PluginInstance,
   PluginManifest,
@@ -101,13 +103,57 @@ export const api = {
   listUsers: () => request<User[]>("/v1/users"),
   createUser: (body: { email: string; full_name: string; password: string; role: Role }) =>
     request<User>("/v1/users", { method: "POST", body: JSON.stringify(body) }),
-  updateUser: (id: string, body: { role?: Role; is_active?: boolean; full_name?: string }) =>
-    request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  updateUser: (
+    id: string,
+    body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
+  ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   overview: () => request<Overview>("/v1/overview"),
   listControls: (framework?: string) =>
     request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
   pluginCatalog: () =>
-    request<{ plugins: PluginManifest[]; load_errors: Array<Record<string, string>> }>("/v1/plugins/catalog"),
+    request<{
+      plugins: PluginManifest[];
+      load_errors: Array<Record<string, string>>;
+      installed?: InstalledPluginRecord[];
+    }>("/v1/plugins/catalog"),
+  installPluginArchive: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<{ installed: InstalledPluginRecord }>("/v1/plugins/install", {
+      method: "POST",
+      body: fd,
+    });
+  },
+  installYamlCompliancePack: (body: {
+    manifest_yaml: string;
+    controls_yaml: string;
+    laws?: Array<{ filename: string; content: string }>;
+  }) =>
+    request<{ installed: InstalledPluginRecord }>("/v1/plugins/install-yaml", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  toggleInstalledPlugin: (pluginId: string, enabled: boolean) =>
+    request<{
+      plugin_id: string;
+      enabled: boolean;
+      synced_controls: number;
+      pruned_controls: number;
+    }>(`/v1/plugins/catalog/${encodeURIComponent(pluginId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    }),
+  uninstallPlugin: (pluginId: string) =>
+    request<{ uninstalled: string; pruned_controls: number; pruned_chunks: number }>(
+      `/v1/plugins/catalog/${encodeURIComponent(pluginId)}`,
+      { method: "DELETE" }
+    ),
+  marketplaceIndex: () => request<MarketplaceFetchResponse>("/v1/marketplace"),
+  installMarketplacePlugin: (plugin_id: string, version?: string, allow_unverified = false) =>
+    request<{ installed: InstalledPluginRecord }>("/v1/marketplace/install", {
+      method: "POST",
+      body: JSON.stringify({ plugin_id, version, allow_unverified }),
+    }),
   syncPlugins: () =>
     request<{
       synced_controls: number;
@@ -157,6 +203,7 @@ export const api = {
     document_ref: string;
     file_type: string;
     summary: string;
+    expires_at?: string;
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),
@@ -171,10 +218,14 @@ export const api = {
       method: "POST",
     }),
   listExports: () => request<ExportRecord[]>("/v1/exports"),
-  createExport: (format: "csv" | "json", framework?: string) =>
+  createExport: (format: "csv" | "json", framework?: string, status?: string) =>
     request<ExportRecord>("/v1/exports", {
       method: "POST",
-      body: JSON.stringify({ format, framework: framework || null }),
+      body: JSON.stringify({
+        format,
+        framework: framework || null,
+        status: status || null,
+      }),
     }),
   downloadExportUrl: (id: string) => `${API_BASE}/v1/exports/${id}/download`,
   listJobs: () => request<JobRun[]>("/v1/jobs"),

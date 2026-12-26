@@ -4,7 +4,7 @@
 
 | Repository | License | Scope |
 |---|---|---|
-| [`sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) | `MIT` | Dual SDK (`packages/js-sdk` + `crates/sampati-sdk`), frozen v1 JSON schemas, `sampati-sdk` CLI (`init`, `validate`), and reference fixture plugins. |
+| [`sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) | `MIT` | Dual SDK (`packages/js-sdk` + `crates/sampati-sdk`), frozen v1 JSON schemas, `sampati-sdk` CLI (`init`, `validate`, `marketplace audit`, `marketplace submit`), and community marketplace registry. |
 | `sampati` (`sampati-ce`) *(this repo)* | `GNU AGPL-3.0` | Rust core engine (`backend/`), Next.js dashboard (`frontend/`), embedded local-first SQLite schema, Tokio worker, BYOK/Ollama AI layer. |
 | `sampati-enterprise` *(private)* | `PCL` | Commercial SSO (SAML/OIDC), multi-entity CA/CS workflows, auditor portal, and Helm deployments hooking into `AppExtensionHooks`. |
 

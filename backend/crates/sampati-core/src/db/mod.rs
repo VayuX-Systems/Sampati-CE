@@ -47,9 +47,38 @@ impl Database {
         .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
+        Self::migrate_installed_plugins_columns(&conn)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
+    }
+
+    fn migrate_installed_plugins_columns(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(installed_plugins)")
+            .map_err(|e| format!("Failed inspecting installed_plugins columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing installed_plugins columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        for col in [
+            "repository_url",
+            "commit_sha",
+            "artifact_sha256",
+            "manifest_sha256",
+            "verified_by",
+            "verified_at",
+        ] {
+            if !existing.contains(col) {
+                conn.execute(
+                    &format!("ALTER TABLE installed_plugins ADD COLUMN {col} TEXT"),
+                    [],
+                )
+                .map_err(|e| format!("Failed adding column '{col}' to installed_plugins: {e}"))?;
+            }
+        }
+        Ok(())
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Connection> {

@@ -53,9 +53,9 @@ Run locally (or `make check-all`):
   cargo fmt --check
   cargo clippy --all-targets -- -D warnings
   cargo test
-  cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals --plugins-dir ../../sampati-sdk/examples
+  cargo run --bin sampati-ce -- run-ai-evals --evals-dir evals
   ```
-- **API / DTO changes:** Regenerate `docs/openapi.json` and `frontend/src/lib/openapi.generated.d.ts` via `make gen-api`.
+- **API / DTO changes:** Regenerate `docs/openapi.json` and `frontend/src/lib/openapi.types.ts` via `make gen-api`.
 - **Frontend (TypeScript):**
   ```bash
   cd frontend
