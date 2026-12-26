@@ -33,7 +33,7 @@ Please read [`docs/handbook/01-architecture-and-repo-layout.md`](docs/handbook/0
    - Core engine changes belong in `backend/` (Rust). Dashboard changes belong in `frontend/` (TypeScript/React). Plugins run over the frozen v1 subprocess protocol.
    - Contract schema changes belong in [`VayuX-Systems/sampati-sdk`](https://github.com/VayuX-Systems/sampati-sdk) (`MIT`) accompanied by an ADR.
 3. **Keep Enterprise (`PCL`) code out of `sampati-ce` (`AGPL-3.0`):**
-   - Do not add Enterprise-only features (SSO/SAML/OIDC, granular RBAC, multi-entity CA/CS console, auditor portal) to `sampati-ce`.
+   - Do not add Enterprise-only features (SSO/SAML/OIDC, SCIM, granular RBAC, multi-entity CA/CS console, external auditor portal, Postgres/S3 WORM HA, or SIEM streaming) to `sampati-ce` — see the full boundary in [`docs/adr/0006-community-vs-enterprise-scope.md`](docs/adr/0006-community-vs-enterprise-scope.md).
    - Use [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs) for clean extension hooks.
 4. **Never compromise deterministic compliance or security guarantees:**
    - Missing, stale, `partial`, or `error` evidence must **always** evaluate to `unknown` — never `pass`.
