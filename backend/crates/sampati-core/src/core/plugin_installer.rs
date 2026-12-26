@@ -211,13 +211,15 @@ fn extract_zip(bytes: &[u8], dest: &Path) -> Result<(), String> {
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("Failed reading ZIP entry: {e}"))?;
+        let raw_name = file
+            .name()
+            .map_err(|e| format!("Invalid ZIP entry header: {e}"))?
+            .into_owned();
         if file.is_symlink() {
             return Err(format!(
-                "Symlink entry '{}' forbidden in plugin ZIP",
-                file.name()
+                "Symlink entry '{raw_name}' forbidden in plugin ZIP"
             ));
         }
-        let raw_name = file.name().to_string();
         let rel = match sanitize_archive_entry_path(Path::new(&raw_name)) {
             Ok(p) => p,
             Err(_) if raw_name == "./" || raw_name == "." => continue,
