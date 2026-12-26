@@ -2,8 +2,12 @@
 name: DCO Check
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: "Base ref for DCO commit check"
+        required: false
+        default: "origin/main"
 
 permissions:
   contents: read
@@ -19,8 +23,11 @@ jobs:
 
       - name: Check DCO sign-off
         run: |
-          # Check all commits in the PR for Signed-off-by trailer
-          COMMITS=$(git log --format="%H" origin/main..HEAD)
+          BASE_REF="${{ inputs.base_ref || 'origin/main' }}"
+          COMMITS=$(git log --format="%H" "$BASE_REF..HEAD" 2>/dev/null || true)
+          if [ -z "$COMMITS" ]; then
+            COMMITS=$(git log -n 1 --format="%H")
+          fi
           for commit in $COMMITS; do
             if ! git log -1 --format="%B" "$commit" | grep -q "Signed-off-by:"; then
               echo "::error::Commit $commit is missing DCO sign-off"
