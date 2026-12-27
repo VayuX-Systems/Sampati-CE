@@ -176,3 +176,6 @@ If Sampati is useful to you, starring the repository helps other teams discover 
 ## License
 
 Sampati Community Edition is licensed under the **GNU Affero General Public License v3.0** — see [`LICENSE`](LICENSE), [`NOTICE`](NOTICE) and [`LICENSES.md`](LICENSES.md) for the full terms and third-party notices. Companion repositories may carry different licenses (see the table above).
+
+New to compliance terms? See the [Hinglish glossary](docs/glossary-hinglish.md) for simple Hindi explanations of common terms.
+
