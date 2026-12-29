@@ -769,7 +769,8 @@ pub async fn update_user(
 ) -> Result<Json<UserOut>, ApiError> {
     let auth_user = authenticate(&state, &headers)?;
     require_min_role(&auth_user, Role::Admin)?;
-    if state.extensions.edition() == "community" && (req.role.is_some() || req.is_active.is_some()) {
+    if state.extensions.edition() == "community" && (req.role.is_some() || req.is_active.is_some())
+    {
         return Err(ApiError::new(
             StatusCode::PAYMENT_REQUIRED,
             "Multi-user RBAC is an Enterprise Edition feature. Community Edition supports a single local admin.",
