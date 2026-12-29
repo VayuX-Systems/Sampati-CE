@@ -12,7 +12,10 @@ DEFAULT_MKT_URL="https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-
 MODE=""
 DOCKER_SOURCE=""
 INSTALL_DIR=""
-VERSION="${SAMPATI_VERSION:-latest}"
+# Pinned released version by default: self-hosted installs must not float
+# silently on "latest". Override with --version <tag> / SAMPATI_VERSION
+# (including an explicit "latest" if you really want the moving tag).
+VERSION="${SAMPATI_VERSION:-v0.1.2-beta}"
 NON_INTERACTIVE="false"
 SKIP_START="false"
 
@@ -27,7 +30,8 @@ Options:
   --mode <docker|native>     Installation method (interactive prompt if omitted)
   --source <pull|build>      Docker image source: pull GHCR or build locally
   --dir <path>               Installation directory
-  --version <tag>            Docker image tag or git branch/tag (default: latest)
+  --version <tag>            Docker image tag (default: v0.1.2-beta, pinned;
+                             pass "latest" explicitly for the moving tag)
   --branch <name>            Git branch to clone/fetch raw files from (default: main)
   --no-start                 Generate config and build/pull without starting services
   --yes, -y                  Accept defaults non-interactively (auto-generates secrets)
@@ -882,9 +886,14 @@ EOF
 }
 
 main() {
+  if [ -z "$VERSION" ]; then
+    fail "Empty --version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.2-beta)."
+  fi
   printf "\n\033[1;36m============================================\033[0m\n"
   printf "\033[1;36m  Sampati Community Edition — Quick Setup\033[0m\n"
-  printf "\033[1;36m============================================\033[0m\n\n"
+  printf "\033[1;36m============================================\033[0m\n"
+  info "Installing Sampati CE version: ${VERSION}"
+  printf "\n"
 
   if [ -z "$MODE" ]; then
     if has_tty; then

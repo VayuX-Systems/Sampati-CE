@@ -115,8 +115,17 @@ pub fn build_router(state: AppState) -> Router {
     build_router_with_extension_routes(state, Router::new())
 }
 
+/// Body limit for ordinary JSON APIs. Real JSON payloads here are small
+/// (forms, config, triage); 1 MiB is generous headroom.
+pub const JSON_BODY_LIMIT_BYTES: usize = 1024 * 1024;
+/// Multipart framing slack on top of the configured upload cap.
+pub const UPLOAD_BODY_SLACK_BYTES: usize = 64 * 1024;
+/// Body limit for plugin archive installation only: the installer accepts
+/// archives up to 50 MiB unpacked-checked (`MAX_ARCHIVE_BYTES`), plus
+/// multipart framing. This limit applies to that one route, not the API.
+pub const ARCHIVE_BODY_LIMIT_BYTES: usize = 55 * 1024 * 1024;
+
 pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router) -> Router {
-    let body_limit = state.settings.max_upload_bytes.max(55 * 1024 * 1024);
     let demo = DemoManager::new(state.clone());
 
     let demo_routes = Router::new()
@@ -131,7 +140,6 @@ pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router)
     workspace_routes(state.clone())
         .merge(demo_routes)
         .merge(extra_routes)
-        .layer(DefaultBodyLimit::max(body_limit))
         // Requests that ask for the demo workspace are answered by its own router and state.
         .layer(from_fn_with_state(demo, demo::workspace_dispatch))
         .layer(from_fn_with_state(
@@ -143,7 +151,33 @@ pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router)
 /// The API of one workspace, bound to that workspace's state. Used for the primary workspace
 /// and, with separate state, for the demo workspace.
 pub(crate) fn workspace_routes(state: AppState) -> Router {
-    Router::new()
+    // Per-route-class body limits (no global floor): JSON APIs get a small
+    // limit, evidence/YAML uploads follow the configured upload cap, and
+    // only plugin archive installation gets the large archive limit. In the
+    // demo workspace every class is capped by the demo upload cap.
+    let upload_limit = state.settings.max_upload_bytes + UPLOAD_BODY_SLACK_BYTES;
+    let archive_limit = if state.settings.demo_workspace {
+        upload_limit
+    } else {
+        ARCHIVE_BODY_LIMIT_BYTES
+    };
+    let upload_routes = Router::new()
+        .route(
+            "/v1/plugins/install-yaml",
+            post(routes::plugins::install_yaml),
+        )
+        .route(
+            "/v1/evidence/manual/upload",
+            post(routes::evidence::upload_manual_evidence),
+        )
+        .layer(DefaultBodyLimit::max(upload_limit));
+    let archive_routes = Router::new()
+        .route(
+            "/v1/plugins/install",
+            post(routes::plugins::install_archive),
+        )
+        .layer(DefaultBodyLimit::max(archive_limit));
+    let json_routes = Router::new()
         // Health & Metrics
         .route("/healthz", get(routes::health::healthz))
         .route("/readyz", get(routes::health::readyz))
@@ -241,14 +275,6 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             "/v1/plugins/installed",
             get(routes::plugins::list_installed),
         )
-        .route(
-            "/v1/plugins/install",
-            post(routes::plugins::install_archive),
-        )
-        .route(
-            "/v1/plugins/install-yaml",
-            post(routes::plugins::install_yaml),
-        )
         .route("/v1/plugins/sync", post(routes::plugins::sync))
         .route(
             "/v1/plugins/instances",
@@ -276,10 +302,6 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             "/v1/evidence/manual",
             get(routes::evidence::list_manual_evidence)
                 .post(routes::evidence::create_manual_evidence),
-        )
-        .route(
-            "/v1/evidence/manual/upload",
-            post(routes::evidence::upload_manual_evidence),
         )
         .route(
             "/v1/evidence/manual/{id}/download",
@@ -326,6 +348,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             "/v1/ai/suggest-mappings",
             post(routes::ai::suggest_mappings_handler),
         )
+        .layer(DefaultBodyLimit::max(JSON_BODY_LIMIT_BYTES));
+    json_routes
+        .merge(upload_routes)
+        .merge(archive_routes)
         .with_state(state)
 }
 

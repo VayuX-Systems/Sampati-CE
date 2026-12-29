@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Sampati Community Edition — Windows PowerShell One-Command Installer (Docker + Direct Native)
 
 [CmdletBinding()]
@@ -11,7 +11,7 @@ param(
 
     [string]$Dir = $(if ($env:SAMPATI_INSTALL_DIR) { $env:SAMPATI_INSTALL_DIR } else { "" }),
 
-    [string]$Version = $(if ($env:SAMPATI_VERSION) { $env:SAMPATI_VERSION } else { "latest" }),
+    [string]$Version = $(if ($env:SAMPATI_VERSION) { $env:SAMPATI_VERSION } else { "v0.1.2-beta" }),
 
     [string]$Branch = $(if ($env:SAMPATI_GIT_BRANCH) { $env:SAMPATI_GIT_BRANCH } else { "main" }),
 
@@ -43,7 +43,7 @@ Options:
   -Mode <docker|native>     Installation method (interactive prompt if omitted)
   -Source <pull|build>      Docker image source: pull GHCR or build locally
   -Dir <path>               Installation directory
-  -Version <tag>            Docker image tag (default: latest)
+  -Version <tag>            Docker image tag (default: v0.1.2-beta, pinned; pass "latest" explicitly for the moving tag)
   -Branch <name>            Git branch to clone/fetch raw files from (default: main)
   -NoStart                  Generate config and build/pull without starting services
   -Yes                      Accept defaults non-interactively (auto-generates secrets)
@@ -652,6 +652,10 @@ Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "  Sampati Community Edition - Windows Setup" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    Stop-Fail "Empty -Version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.2-beta)."
+}
+Write-Info "Installing Sampati CE version: $Version"
 
 if (-not $Mode) {
     if (Test-Interactive) {

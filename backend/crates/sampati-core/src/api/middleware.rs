@@ -26,10 +26,15 @@ fn extract_origin_from_headers(headers: &axum::http::HeaderMap) -> Option<String
 }
 
 fn is_allowed_origin(origin: &str, allowed: &[String]) -> bool {
+    // Explicit allowlist only. A "*" entry is deliberately NOT honoured:
+    // reflecting any origin together with
+    // `Access-Control-Allow-Credentials: true` would let any website make
+    // credentialed requests. Operators list each dashboard origin in
+    // SAMPATI_CORS_ORIGINS (comma-separated).
     let norm = origin.trim().trim_end_matches('/');
     allowed
         .iter()
-        .any(|cfg| cfg.trim().trim_end_matches('/') == norm || cfg == "*")
+        .any(|cfg| cfg.trim().trim_end_matches('/') == norm)
 }
 
 pub async fn security_and_cors_middleware(

@@ -22,7 +22,7 @@
 | `SAMPATI_ENCRYPTION_KEYS` | Ephemeral in dev | Comma-separated `version:key` entries for AES-256-GCM `KeyRing` (required in prod). |
 | `SAMPATI_JWT_SECRET` | Ephemeral in dev | HS256 signing key (`>=32` chars required in prod). |
 | `SAMPATI_API_KEY_DIGEST_SECRET` | Ephemeral in dev | Independent API-key digest key (`>=32` chars required in prod). Keep it stable to preserve issued API keys. |
-| `SAMPATI_CORS_ORIGINS` | `http://localhost:3000` | Allowlisted CORS and CSRF `Origin` values. |
+| `SAMPATI_CORS_ORIGINS` | `http://localhost:3000` | Allowlisted CORS and CSRF `Origin` values, comma-separated. Explicit origins only: a `*` entry is not honoured, because credentialed CORS must never reflect arbitrary origins. |
 | `SAMPATI_SCHEDULER_ENABLED` | `true` | Enables 6-hourly UTC cron dispatch in Tokio worker. |
 | `SAMPATI_AI_PROVIDER` | `none` | `none`, `openai`, `anthropic`, or `ollama`. |
 

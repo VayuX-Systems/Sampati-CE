@@ -1,6 +1,6 @@
 services:
   core:
-    image: ${SAMPATI_IMAGE_CORE:-ghcr.io/vayux-systems/sampati-ce}:${SAMPATI_VERSION:-latest}
+    image: ${SAMPATI_IMAGE_CORE:-ghcr.io/vayux-systems/sampati-ce}:${SAMPATI_VERSION:-v0.1.2-beta}
     environment:
       SAMPATI_ENV: ${SAMPATI_ENV:-production}
       SAMPATI_LOG_LEVEL: ${SAMPATI_LOG_LEVEL:-info}
@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ${SAMPATI_IMAGE_WEB:-ghcr.io/vayux-systems/sampati-web}:${SAMPATI_VERSION:-latest}
+    image: ${SAMPATI_IMAGE_WEB:-ghcr.io/vayux-systems/sampati-web}:${SAMPATI_VERSION:-v0.1.2-beta}
     depends_on:
       core:
         condition: service_healthy
