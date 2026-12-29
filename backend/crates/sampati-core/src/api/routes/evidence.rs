@@ -298,7 +298,7 @@ pub async fn upload_manual_evidence(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| ApiError::bad_request(format!("Invalid multipart payload: {e}")))?
+        .map_err(|e| ApiError::new(e.status(), format!("Invalid multipart payload: {e}")))?
     {
         let name = field.name().unwrap_or("").to_string();
         if name == "file" {
@@ -308,10 +308,9 @@ pub async fn upload_manual_evidence(
             if let Some(ct) = field.content_type() {
                 mime_type = ct.to_string();
             }
-            let data = field
-                .bytes()
-                .await
-                .map_err(|e| ApiError::bad_request(format!("Failed reading uploaded file: {e}")))?;
+            let data = field.bytes().await.map_err(|e| {
+                ApiError::new(e.status(), format!("Failed reading uploaded file: {e}"))
+            })?;
             if data.len() > state.settings.max_upload_bytes {
                 return Err(ApiError::payload_too_large(format!(
                     "Uploaded file exceeds maximum allowed size of {} bytes",
@@ -320,10 +319,9 @@ pub async fn upload_manual_evidence(
             }
             file_bytes = Some(data.to_vec());
         } else {
-            let txt = field
-                .text()
-                .await
-                .map_err(|e| ApiError::bad_request(format!("Invalid form field '{name}': {e}")))?;
+            let txt = field.text().await.map_err(|e| {
+                ApiError::new(e.status(), format!("Invalid form field '{name}': {e}"))
+            })?;
             match name.as_str() {
                 "control_id" => control_id = txt.trim().to_string(),
                 "title" => title = txt.trim().to_string(),

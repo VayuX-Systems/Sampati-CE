@@ -29,6 +29,35 @@ async fn preflight(app: axum::Router, origin: &str) -> axum::response::Response 
     .unwrap()
 }
 
+async fn admin_token(app: &axum::Router) -> String {
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/auth/bootstrap")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "org_name": "Acme Corp India",
+                        "entity_name": "Acme FinTech Pvt Ltd",
+                        "industry": "FinTech",
+                        "admin_email": "ciso@acme.in",
+                        "admin_name": "Asha Rao",
+                        "admin_password": "StrongAdminPassword123!"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    value["access_token"].as_str().unwrap().to_string()
+}
+
 #[tokio::test]
 async fn cors_allows_dashboard_origin() {
     let app = test_app(vec!["http://localhost:3000".to_string()]);
@@ -105,7 +134,7 @@ fn multipart_archive_body(payload_bytes: usize) -> (String, Vec<u8>) {
     let mut body = Vec::new();
     body.extend_from_slice(
         format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"archive\"; filename=\"plugin.tgz\"\r\nContent-Type: application/gzip\r\n\r\n"
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"plugin.tgz\"\r\nContent-Type: application/gzip\r\n\r\n"
         )
         .as_bytes(),
     );
@@ -120,6 +149,7 @@ async fn plugin_archive_within_limit_accepted_by_body_gate() {
     // the request must reach the handler (which rejects it for auth/format
     // reasons) instead of being stopped with 413.
     let app = test_app(vec!["http://localhost:3000".to_string()]);
+    let token = admin_token(&app).await;
     let (content_type, body) = multipart_archive_body(2 * 1024 * 1024);
     let resp = app
         .oneshot(
@@ -127,6 +157,7 @@ async fn plugin_archive_within_limit_accepted_by_body_gate() {
                 .method(Method::POST)
                 .uri("/v1/plugins/install")
                 .header(header::CONTENT_TYPE, content_type)
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .body(Body::from(body))
                 .unwrap(),
         )
@@ -139,6 +170,7 @@ async fn plugin_archive_within_limit_accepted_by_body_gate() {
 #[tokio::test]
 async fn plugin_archive_over_limit_returns_413() {
     let app = test_app(vec!["http://localhost:3000".to_string()]);
+    let token = admin_token(&app).await;
     let (content_type, body) = multipart_archive_body(56 * 1024 * 1024);
     let resp = app
         .oneshot(
@@ -146,6 +178,7 @@ async fn plugin_archive_over_limit_returns_413() {
                 .method(Method::POST)
                 .uri("/v1/plugins/install")
                 .header(header::CONTENT_TYPE, content_type)
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .body(Body::from(body))
                 .unwrap(),
         )

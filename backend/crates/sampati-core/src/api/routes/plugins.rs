@@ -258,12 +258,12 @@ pub async fn install_archive(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| ApiError::bad_request(format!("Invalid multipart payload: {e}")))?
+        .map_err(|e| ApiError::new(e.status(), format!("Invalid multipart payload: {e}")))?
     {
         if field.name() == Some("file") {
             filename = field.file_name().unwrap_or("plugin.tgz").to_string();
             let data = field.bytes().await.map_err(|e| {
-                ApiError::bad_request(format!("Failed reading plugin archive: {e}"))
+                ApiError::new(e.status(), format!("Failed reading plugin archive: {e}"))
             })?;
             archive_bytes = Some(data.to_vec());
         }
