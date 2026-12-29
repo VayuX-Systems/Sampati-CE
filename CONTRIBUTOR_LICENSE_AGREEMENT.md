@@ -20,7 +20,7 @@ To clarify the intellectual property rights granted with Contributions from any 
 Subject to the terms and conditions of this Agreement, You hereby grant to **VayuX Systems LLP** and to recipients of software distributed by VayuX a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Your Contributions and such derivative works.
 
 For the avoidance of doubt, this copyright grant is unrestricted and permits VayuX Systems LLP, in its sole discretion, to use, sublicense, distribute, and relicense Your Contributions under any license terms, including:
-1. Open-source licenses (such as `GNU AGPL-3.0`), and
+1. Open-source licenses (such as `GNU AGPL-3.0-or-later`), and
 2. Proprietary or commercial licenses (including Sampati Enterprise Edition or future offerings).
 
 ---
@@ -38,7 +38,7 @@ If any entity institutes patent litigation against You or any other entity (incl
 **This Agreement is strictly a one-way grant of rights from You to VayuX Systems LLP.**
 
 1. **No Licensing Rights Granted to You:** Nothing in this Agreement grants You any license, sublicense, relicensing right, commercial right, Enterprise Edition (`sampati-enterprise` / PCL) access, ownership interest, royalty, or compensation of any kind in the Project, in other contributors' code, or in any existing or future software, product, or service of VayuX Systems LLP.
-2. **Sole Licensing Authority:** Submitting a Contribution does not make You a licensor of the Project or give You any right to restrict, direct, or object to how VayuX Systems LLP licenses, relicenses, distributes, or commercializes the Project or Your Contributions. Any permission You may have to use public releases of `sampati-ce` arises solely from the separate `GNU AGPL-3.0` License file accompanying those public releases, not from this CLA.
+2. **Sole Licensing Authority:** Submitting a Contribution does not make You a licensor of the Project or give You any right to restrict, direct, or object to how VayuX Systems LLP licenses, relicenses, distributes, or commercializes the Project or Your Contributions. Any permission You may have to use public releases of `sampati-ce` arises solely from the separate `GNU AGPL-3.0-or-later` License file accompanying those public releases, not from this CLA.
 3. **No Trademark Rights:** This Agreement does not grant You any right to use the names, trademarks, service marks, or logos of **VayuX Systems LLP**, **VayuX**, or **Sampati**.
 
 ---
@@ -50,7 +50,7 @@ You represent and warrant that:
 2. Each of Your Contributions is Your original creation (or You have obtained all necessary third-party rights and permissions to submit it under these terms).
 3. Your Contribution submissions include complete details of any third-party license or other restriction (including related patents and trademarks) of which You are personally aware and which are associated with any part of Your Contributions.
 4. If Your employer(s) or organization has rights to intellectual property that You create that includes Your Contributions, You have received permission to make Contributions on behalf of that employer or organization, Your employer or organization has waived such rights for Your Contributions, or Your employer or organization has authorized submission under this Agreement.
-5. Your Contributions do **not** introduce GPL-incompatible proprietary code into `sampati-ce` (`GNU AGPL-3.0`) and do **not** contain confidential customer data, secrets, API keys, credentials, or real personal identifiable information (PII).
+5. Your Contributions do **not** introduce GPL-incompatible proprietary code into `sampati-ce` (`GNU AGPL-3.0-or-later`) and do **not** contain confidential customer data, secrets, API keys, credentials, or real personal identifiable information (PII).
 6. You will promptly notify VayuX at `contact@vayuxsystems.com` if You become aware of any facts or circumstances that would make any of these representations inaccurate.
 
 ---

@@ -178,7 +178,7 @@ async fn fetch_bounded_bytes(
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("sampati-ce/0.1.0")
+        .user_agent("sampati-ce/0.1.2")
         .build()
         .map_err(|e| format!("Failed creating HTTP client: {e}"))?;
 

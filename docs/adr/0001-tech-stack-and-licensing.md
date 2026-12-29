@@ -16,10 +16,10 @@ Compliance infrastructure benefits from a single lightweight, fast, memory-safe 
    - Plugin authoring (`sampati-sdk`): Official dual SDK in TypeScript/Node (`@sampati/sdk`) and Rust (`sampati-sdk`), communicating with `sampati-ce` strictly over the frozen v1 stdin/stdout JSON subprocess protocol.
 3. **Open-core repo boundary:**
    - `VayuX-Systems/sampati-plugin-sdk` (**MIT**): Schemas, TypeScript & Rust SDKs, contract validator, security audit CLI, and pinned community marketplace registry.
-   - `VayuX-Systems/Sampati-CE` (`sampati-ce`, **GNU AGPL-3.0**): Rust core engine, `/v1` API, Tokio worker, embedded SQLite schema, and Next.js dashboard.
+   - `VayuX-Systems/Sampati-CE` (`sampati-ce`, **GNU AGPL-3.0-or-later**): Rust core engine, `/v1` API, Tokio worker, embedded SQLite schema, and Next.js dashboard.
    - `sampati-enterprise` (**Proprietary Commercial License — private**): Connects via `AppExtensionHooks` without modifying CE copyleft code.
 
 ## Consequences
 
 - Contributors only need Cargo + Node.js — zero external PostgreSQL or Redis infrastructure needed for local development or single-node production self-hosting.
-- Community developers can ship plugins in JS/TS or Rust using the MIT SDK without AGPL-3.0 extending across the subprocess IPC boundary.
+- Community developers can ship plugins in JS/TS or Rust using the MIT SDK without AGPL-3.0-or-later extending across the subprocess IPC boundary.

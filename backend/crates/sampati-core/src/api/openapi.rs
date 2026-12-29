@@ -857,7 +857,7 @@ pub fn generate_openapi_spec() -> Value {
         "openapi": "3.1.0",
         "info": {
             "title": "Sampati Community Edition API",
-            "version": "0.1.0",
+            "version": "0.1.2",
             "description": "Local-first compliance automation engine API implemented in Rust (Axum + embedded SQLite + isolated JS/Rust subprocess plugins).",
             "license": {
                 "name": "GNU AGPL-3.0-or-later"

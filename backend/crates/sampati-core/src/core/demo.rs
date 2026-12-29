@@ -20,7 +20,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::api::AppState;
-use crate::api::routes::auth_users::bootstrap_admin_in_db;
+use crate::api::routes::auth_users::bootstrap_admin_in_db_with_hash;
 use crate::config::Settings;
 use crate::contracts::{
     CollectionStatus, ControlDefinition, EvidenceRecord, MapValue, RuleClause, RuleEngine,
@@ -31,7 +31,7 @@ use crate::core::exporters::generate_export;
 use crate::core::normalizer::normalize_evidence_record;
 use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::plugin_loader::PluginRegistry;
-use crate::core::security::hash_password;
+use crate::core::security::hash_password_async;
 use crate::db::{TenantScope, now_iso};
 
 pub const DEMO_ORG_NAME: &str = "Fictional Co (demo data)";
@@ -868,16 +868,22 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
     let plan = plan_seed(&controls);
     let now = Utc::now();
 
+    // Hash off the async executor, before taking the database lock.
+    // Nobody signs in to these accounts with a password; sessions are issued
+    // by the demo endpoints. The hashes are of random values thrown away.
+    let owner_hash = hash_password_async(random_password()).await?;
+    let unusable_hash = hash_password_async(random_password()).await?;
+
     let scope = {
         let conn = state.db.lock();
-        let (owner, _) = bootstrap_admin_in_db(
+        let (owner, _) = bootstrap_admin_in_db_with_hash(
             &conn,
             DEMO_ORG_NAME,
             DEMO_ENTITY_NAME,
             DEMO_INDUSTRY,
             DEMO_OWNER_EMAIL,
             "Demo Owner",
-            &random_password(),
+            &owner_hash,
         )?;
         let scope = TenantScope {
             org_id: owner.org_id,
@@ -887,9 +893,6 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
         let tx = conn
             .unchecked_transaction()
             .map_err(|e| format!("Failed starting demo seed transaction: {e}"))?;
-        // Nobody signs in to these accounts with a password; sessions are issued by the
-        // demo endpoints. The hash is of a random value that is thrown away.
-        let unusable_hash = hash_password(&random_password())?;
         let stamp = now_iso();
         insert_demo_user(
             &tx,

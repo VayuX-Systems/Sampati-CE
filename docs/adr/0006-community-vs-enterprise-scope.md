@@ -1,4 +1,4 @@
-# ADR-0006: Community Edition (`AGPL-3.0`) vs Enterprise Edition (`PCL`) Product Scope
+# ADR-0006: Community Edition (`AGPL-3.0-or-later`) vs Enterprise Edition (`PCL`) Product Scope
 
 - **Status:** Accepted
 - **Date:** 2026-12-26
@@ -6,18 +6,18 @@
 
 ## Context
 
-`sampati-ce` (`GNU AGPL-3.0`) is designed to be a complete, premium-grade compliance platform for individual organizations — not a crippled demo. At the same time, commercial enterprise features belong strictly inside the separate private `sampati-enterprise` (`PCL`) repository extending CE through [`AppExtensionHooks`](../../backend/crates/sampati-core/src/core/extensions.rs). Without an explicit written boundary, contributors risk building Enterprise capabilities into `sampati-ce` by mistake or stripping practical day-to-day capabilities out of Community Edition.
+`sampati-ce` (`GNU AGPL-3.0-or-later`) is designed to be a complete, premium-grade compliance platform for individual organizations — not a crippled demo. At the same time, commercial enterprise features belong strictly inside the separate private `sampati-enterprise` (`PCL`) repository extending CE through [`AppExtensionHooks`](../../backend/crates/sampati-core/src/core/extensions.rs). Without an explicit written boundary, contributors risk building Enterprise capabilities into `sampati-ce` by mistake or stripping practical day-to-day capabilities out of Community Edition.
 
 ## Decision Rule (Quick Gate for Contributors & Reviewers)
 
-- **Community Edition (`sampati-ce`, AGPL-3.0):** Belongs here if the feature helps **a single organization** collect telemetry, evaluate controls, track findings, manage evidence, notify internal teams, and export audit-ready proof cleanly on a single host.
+- **Community Edition (`sampati-ce`, AGPL-3.0-or-later):** Belongs here if the feature helps **a single organization** collect telemetry, evaluate controls, track findings, manage evidence, notify internal teams, and export audit-ready proof cleanly on a single host.
 - **Enterprise Edition (`sampati-enterprise`, PCL):** Must live **strictly outside `sampati-ce`** if the feature provides **corporate SSO/SCIM, multi-client/multi-tenant management, external auditor portals, formal GRC approval chains, horizontal multi-node HA infrastructure, SIEM forwarding, or commercial compliance support**.
 
 ---
 
 ## Scope Matrix
 
-| Capability Area | `sampati-ce` (`AGPL-3.0`) — Premium Business Core | `sampati-enterprise` (`PCL`) — Commercial Tier |
+| Capability Area | `sampati-ce` (`AGPL-3.0-or-later`) — Premium Business Core | `sampati-enterprise` (`PCL`) — Commercial Tier |
 |---|---|---|
 | **Compliance Engine** | Unlimited platform/compliance plugins, YAML + isolated JS/TS/Rust subprocess rules, configurable cron scheduler, background Tokio worker, strict `unknown` on missing/stale/partial evidence | Cross-framework control inheritance & automated crosswalk mapping engine, custom SLA policies |
 | **Plugin Ecosystem** | Community Marketplace (commit-SHA + SHA-256 verified & unverified warning flow), `.tgz`/`.zip` & YAML upload, per-instance AES-256-GCM credentials & CLI key rotation | SLA-backed official/certified Enterprise connector packs, private internal organization plugin registry & detached KMS/Cosign verification |

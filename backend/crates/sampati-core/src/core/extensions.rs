@@ -22,7 +22,7 @@ pub trait AuditEventObserver: Send + Sync {
 }
 
 /// Extension hooks implemented by Enterprise Edition (`sampati-enterprise`, PCL)
-/// while Community Edition (`sampati-ce`, AGPL-3.0) uses `NoopExtensionHooks`.
+/// while Community Edition (`sampati-ce`, AGPL-3.0-or-later) uses `NoopExtensionHooks`.
 ///
 /// Every method MUST keep a safe default implementation so CE upgrades never break
 /// downstream Enterprise crates when new hooks are added.

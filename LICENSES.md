@@ -4,11 +4,11 @@ Sampati uses an open-core licensing boundary across separate repositories.
 
 ---
 
-## 1. Sampati Community Edition (`sampati-ce` — this repository) — GNU AGPL-3.0
+## 1. Sampati Community Edition (`sampati-ce` — this repository) — GNU AGPL-3.0-or-later
 
 All engine, dashboard, and deployment code in this repository — the Rust core engine (`backend/crates/`), SQLite schema and immutability triggers, Tokio background worker, Next.js TypeScript dashboard (`frontend/`), Docker deployment files, and CE documentation — is licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**.
 
-- **Bundled compliance packs (`backend/plugins/*`):** Each of the 8 pre-installed declarative compliance pack manifests declares the **MIT License**, allowing reuse of pack YAML definitions without AGPL-3.0 reaching into independent compliance packs.
+- **Bundled compliance packs (`backend/plugins/*`):** Each of the 8 pre-installed declarative compliance pack manifests declares the **MIT License**, allowing reuse of pack YAML definitions without AGPL-3.0-or-later reaching into independent compliance packs.
 
 - **Full license text:** [`LICENSE`](LICENSE)
 - **Key obligations:**
@@ -20,7 +20,7 @@ All engine, dashboard, and deployment code in this repository — the Rust core 
 
 ## 2. Companion Plugin SDK (`sampati-sdk`) — MIT License
 
-The companion plugin contract toolkit lives in a separate repository ([`VayuX-Systems/sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk)) under the **MIT License**, allowing third parties and organizations to build open-source or proprietary JS/TS or Rust plugins communicating over the frozen v1 stdin/stdout JSON subprocess protocol without AGPL-3.0 reaching into standalone plugins.
+The companion plugin contract toolkit lives in a separate repository ([`VayuX-Systems/sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk)) under the **MIT License**, allowing third parties and organizations to build open-source or proprietary JS/TS or Rust plugins communicating over the frozen v1 stdin/stdout JSON subprocess protocol without AGPL-3.0-or-later reaching into standalone plugins.
 
 ---
 

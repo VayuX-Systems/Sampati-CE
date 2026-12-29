@@ -12,7 +12,7 @@ This handbook is the engineering guide for contributors working on the **Rust + 
 
 | Guide | What You Will Learn |
 |---|---|
-| [01 — Architecture & Repo Layout](01-architecture-and-repo-layout.md) | System diagram, open-core repo split (`MIT` / `AGPL-3.0` / `PCL`), Rust workspace + Next.js layout, EE extension hooks, ADRs |
+| [01 — Architecture & Repo Layout](01-architecture-and-repo-layout.md) | System diagram, open-core repo split (`MIT` / `AGPL-3.0-or-later` / `PCL`), Rust workspace + Next.js layout, EE extension hooks, ADRs |
 | [02 — Local Dev, Env & Docker](02-local-dev-and-docker.md) | Prerequisites (Cargo + Node 22), `.env` reference, 2-container Docker Compose stack, `sampati-ce` CLI commands, Makefile |
 | [03 — Embedded SQLite & Immutability](03-embedded-sqlite-and-immutability.md) | All 16 SQLite tables, WAL & FK pragmas, `TenantScope` isolation, immutability triggers, AES-256-GCM key rotation |
 | [04 — Backend API, Worker, AI & Security](04-backend-api-and-security.md) | Axum router & security middleware, auth/CSRF/rate-limit, every `/v1` endpoint, Tokio worker, Verhoeff PII redactor, evals |

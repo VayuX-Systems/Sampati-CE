@@ -13,7 +13,10 @@ use crate::api::AppState;
 use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
-use crate::core::security::{Role, create_access_token, hash_password, verify_password};
+use crate::core::security::{
+    Role, create_access_token, hash_password, hash_password_async, verify_dummy_password_async,
+    verify_password_async,
+};
 use crate::db::{now_iso, parse_dt, parse_opt_dt};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -153,6 +156,44 @@ pub fn bootstrap_admin_in_db(
         return Err("Valid admin email address is required".to_string());
     }
     let password_hash = hash_password(admin_password)?;
+    bootstrap_admin_in_db_with_hash(
+        conn,
+        org_name,
+        entity_name,
+        industry,
+        admin_email,
+        admin_name,
+        &password_hash,
+    )
+}
+
+/// Bootstrap with a password hash computed by the caller. Async callers hash
+/// via `hash_password_async` before taking the database lock, so Argon2 never
+/// runs on an async executor thread or while holding the lock. The synchronous
+/// `bootstrap_admin_in_db` wrapper remains for the CLI bootstrap path, which
+/// is not on an async executor.
+#[allow(clippy::too_many_arguments)]
+pub fn bootstrap_admin_in_db_with_hash(
+    conn: &rusqlite::Connection,
+    org_name: &str,
+    entity_name: &str,
+    industry: &str,
+    admin_email: &str,
+    admin_name: &str,
+    password_hash: &str,
+) -> Result<(UserOut, String), String> {
+    let existing_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
+        .map_err(|e| format!("Failed checking bootstrap state: {e}"))?;
+    if existing_count > 0 {
+        return Err("ALREADY_BOOTSTRAPPED".to_string());
+    }
+
+    let clean_email = admin_email.trim().to_ascii_lowercase();
+    if !clean_email.contains('@') {
+        return Err("Valid admin email address is required".to_string());
+    }
+    let password_hash = password_hash.to_string();
 
     let org_id = Uuid::new_v4().to_string();
     let entity_id = Uuid::new_v4().to_string();
@@ -268,16 +309,20 @@ pub async fn bootstrap(
     Json(req): Json<BootstrapRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     verify_bootstrap_token(&req_headers)?;
+    // Hash off the async executor, before taking the database lock.
+    let password_hash = hash_password_async(req.admin_password.clone())
+        .await
+        .map_err(ApiError::bad_request)?;
     let user = {
         let conn = state.db.lock();
-        match bootstrap_admin_in_db(
+        match bootstrap_admin_in_db_with_hash(
             &conn,
             &req.org_name,
             &req.entity_name,
             &req.industry,
             &req.admin_email,
             &req.admin_name,
-            &req.admin_password,
+            &password_hash,
         ) {
             Ok((u, _)) => u,
             Err(e) if e == "ALREADY_BOOTSTRAPPED" => {
@@ -387,6 +432,10 @@ pub async fn login(
         created_at,
     )) = user_rec
     else {
+        // Same Argon2 work as a real account: no enumeration timing signal.
+        verify_dummy_password_async(req.password.clone())
+            .await
+            .map_err(ApiError::internal)?;
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
@@ -398,12 +447,13 @@ pub async fn login(
     };
 
     let pwd_ok = if is_active {
-        let pw = req.password.clone();
-        let hash = pwd_hash.clone();
-        tokio::task::spawn_blocking(move || verify_password(&pw, &hash))
+        verify_password_async(req.password.clone(), pwd_hash.clone())
             .await
-            .map_err(|e| ApiError::internal(format!("Password check task failed: {e}")))?
+            .map_err(ApiError::internal)?
     } else {
+        verify_dummy_password_async(req.password.clone())
+            .await
+            .map_err(ApiError::internal)?;
         false
     };
     if !pwd_ok {
@@ -530,19 +580,15 @@ pub async fn change_password(
         .map_err(|e| ApiError::internal(format!("Failed reading current password: {e}")))?
     };
 
-    let cur_pw = req.current_password.clone();
-    let cur_hash = current_hash.clone();
-    let cur_ok = tokio::task::spawn_blocking(move || verify_password(&cur_pw, &cur_hash))
+    let cur_ok = verify_password_async(req.current_password.clone(), current_hash.clone())
         .await
-        .map_err(|e| ApiError::internal(format!("Password verification task failed: {e}")))?;
+        .map_err(ApiError::internal)?;
     if !cur_ok {
         return Err(ApiError::bad_request("Current password is incorrect"));
     }
 
-    let next_pw = req.new_password.clone();
-    let new_hash = tokio::task::spawn_blocking(move || hash_password(&next_pw))
+    let new_hash = hash_password_async(req.new_password.clone())
         .await
-        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
         .map_err(ApiError::bad_request)?;
 
     let user = {
@@ -656,10 +702,8 @@ pub async fn create_user(
     if !email.contains('@') {
         return Err(ApiError::bad_request("Valid email is required"));
     }
-    let raw_pw = req.password.clone();
-    let password_hash = tokio::task::spawn_blocking(move || hash_password(&raw_pw))
+    let password_hash = hash_password_async(req.password.clone())
         .await
-        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
         .map_err(ApiError::bad_request)?;
 
     let conn = state.db.lock();
@@ -721,6 +765,16 @@ pub async fn update_user(
     let auth_user = authenticate(&state, &headers)?;
     require_min_role(&auth_user, Role::Admin)?;
 
+    // Hash off the async executor, before taking the database lock.
+    let precomputed_hash = match req.new_password.clone() {
+        Some(raw_pwd) => Some(
+            hash_password_async(raw_pwd)
+                .await
+                .map_err(ApiError::bad_request)?,
+        ),
+        None => None,
+    };
+
     let conn = state.db.lock();
     let target = query_user_out(&conn, &target_id)?;
     if target.org_id != auth_user.org_id {
@@ -756,8 +810,7 @@ pub async fn update_user(
     }
 
     let now = now_iso();
-    if let Some(ref raw_pwd) = req.new_password {
-        let new_hash = hash_password(raw_pwd).map_err(ApiError::bad_request)?;
+    if let Some(new_hash) = precomputed_hash {
         conn.execute(
             "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, password_hash = ?4, updated_at = ?5 WHERE id = ?6 AND org_id = ?7",
             params![
