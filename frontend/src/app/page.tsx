@@ -93,8 +93,12 @@ export default function OverviewPage() {
     : 0;
 
   // The demo workspace has no platform plugin on purpose; the setup checklist does not apply.
-  const needsSetup =
-    !demo && data !== null && (data.total_controls === 0 || (data.plugin_counts.total || 0) === 0);
+  const hasCompliance =
+    data !== null && (data.total_controls > 0 || (data.plugin_counts.installed_compliance || 0) > 0);
+  const hasPlatform =
+    data !== null &&
+    ((data.plugin_counts.total || 0) > 0 || (data.plugin_counts.installed_platform || 0) > 0);
+  const needsSetup = !demo && data !== null && (!hasCompliance || !hasPlatform);
 
   return (
     <AppShell>
@@ -164,10 +168,10 @@ export default function OverviewPage() {
               </div>
             </div>
             <Link
-              href="/plugins?install=1"
+              href="/plugins#marketplace"
               className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-400 px-3.5 py-2 text-xs font-bold text-navy-950 shadow-sm transition hover:bg-saffron-300"
             >
-              Open Plugin Installer
+              Open Marketplace
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -180,26 +184,26 @@ export default function OverviewPage() {
               desc={`${data.organization_name} initialized`}
             />
             <SetupStep
-              done={data.total_controls > 0}
+              done={hasCompliance}
               step="Step 2"
               title="Install Compliance Pack"
               desc={
-                data.total_controls > 0
+                hasCompliance
                   ? `${data.total_controls} control(s) active`
-                  : "Upload YAML pack or plugin archive"
+                  : "Install from the Marketplace"
               }
-              href="/plugins?install=yaml"
+              href="/plugins?tab=compliance#marketplace"
             />
             <SetupStep
-              done={(data.plugin_counts.total || 0) > 0}
+              done={hasPlatform}
               step="Step 3"
               title="Install & Connect Platform"
               desc={
-                (data.plugin_counts.total || 0) > 0
-                  ? `${data.plugin_counts.total} connector active`
-                  : "Upload .tar.gz/.zip plugin & collect"
+                hasPlatform
+                  ? `${data.plugin_counts.installed_platform || data.plugin_counts.total} platform plugin(s) installed`
+                  : "Install from the Marketplace & connect"
               }
-              href="/plugins?install=archive"
+              href="/plugins?tab=platform#marketplace"
             />
           </div>
         </section>
@@ -323,7 +327,7 @@ export default function OverviewPage() {
               {data.frameworks.length === 0 ? (
                 <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
                   {t("overview.noFrameworks")}{" "}
-                  <Link href="/plugins?install=yaml" className="font-semibold text-navy-700 underline">
+                  <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-navy-700 underline">
                     Install compliance plugin →
                   </Link>
                 </div>

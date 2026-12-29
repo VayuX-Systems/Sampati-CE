@@ -34,18 +34,18 @@ export function DemoBanner() {
       data-testid="demo-banner"
       className="z-20 border-b border-violet-900 bg-violet-700 px-4 py-2.5 text-white sm:px-8 lg:sticky lg:top-0"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="mx-auto flex max-w-6xl flex-col items-stretch gap-x-4 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex w-full min-w-0 flex-1 items-start gap-2.5">
           <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-violet-800">
             <FlaskConical className="h-3 w-3" aria-hidden="true" />
             {t("demo.badge")}
           </span>
-          <p className="min-w-0 text-xs leading-relaxed text-violet-50">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-violet-50">
             <span className="font-bold text-white">{t("demo.bannerTitle")}.</span>{" "}
             {t("demo.bannerBody")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto lg:shrink-0">
           {hasRole("editor") && (
             <>
               <button

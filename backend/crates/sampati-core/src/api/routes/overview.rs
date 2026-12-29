@@ -102,6 +102,9 @@ pub async fn overview(
         ("partial".to_string(), 0usize),
         ("error".to_string(), 0usize),
         ("configured".to_string(), 0usize),
+        ("installed".to_string(), 0usize),
+        ("installed_platform".to_string(), 0usize),
+        ("installed_compliance".to_string(), 0usize),
     ]);
     let mut p_stmt = conn
         .prepare("SELECT status FROM plugin_instances WHERE org_id = ?1 AND entity_id = ?2")
@@ -112,6 +115,30 @@ pub async fn overview(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting plugin counts: {e}")))?;
     drop(p_stmt);
+
+    // Installed (but not yet connected) plugins count towards first-run setup:
+    // installing from the Marketplace must complete the walkthrough step even
+    // before a plugin instance is configured.
+    let mut i_stmt = conn
+        .prepare("SELECT plugin_type, COUNT(*) FROM installed_plugins WHERE enabled = 1 GROUP BY plugin_type")
+        .map_err(|e| ApiError::internal(format!("Failed querying installed plugin counts: {e}")))?;
+    let i_rows: Vec<(String, i64)> = i_stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(|e| ApiError::internal(format!("Failed mapping installed plugin counts: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| {
+            ApiError::internal(format!("Failed collecting installed plugin counts: {e}"))
+        })?;
+    drop(i_stmt);
+    for (plugin_type, count) in i_rows {
+        *plugin_counts.get_mut("installed").unwrap() += count as usize;
+        let key = match plugin_type.as_str() {
+            "platform" => "installed_platform",
+            "compliance" => "installed_compliance",
+            _ => continue,
+        };
+        *plugin_counts.get_mut(key).unwrap() += count as usize;
+    }
 
     *plugin_counts.get_mut("total").unwrap() = p_rows.len();
     for st in p_rows {

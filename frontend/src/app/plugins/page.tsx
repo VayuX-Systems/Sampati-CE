@@ -66,7 +66,9 @@ function PluginsPageInner() {
   const [loadErrors, setLoadErrors] = useState<Array<Record<string, string>>>([]);
   const [instances, setInstances] = useState<PluginInstance[]>([]);
   const [jobs, setJobs] = useState<JobRun[]>([]);
-  const [activeTab, setActiveTab] = useState<"platform" | "compliance">("platform");
+  const [activeTab, setActiveTab] = useState<"platform" | "compliance">(
+    searchParams.get("tab") === "compliance" ? "compliance" : "platform"
+  );
   const catalogFilter = activeTab;
   const [marketplace, setMarketplace] = useState<MarketplaceFetchResponse | null>(null);
   const [mktLoading, setMktLoading] = useState(false);
@@ -184,6 +186,11 @@ function PluginsPageInner() {
   useEffect(() => {
     load();
     loadMarketplace();
+    if (window.location.hash === "#marketplace") {
+      requestAnimationFrame(() =>
+        document.getElementById("marketplace")?.scrollIntoView({ behavior: "smooth" })
+      );
+    }
   }, []);
 
   const handleInstallFromMarketplace = async (
@@ -997,7 +1004,7 @@ function PluginsPageInner() {
         )}
       </section>
 
-      <section className="mt-8 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+      <section id="marketplace" className="mt-8 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
