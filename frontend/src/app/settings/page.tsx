@@ -9,19 +9,14 @@ import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { IntegrationSettings } from "@/components/IntegrationSettings";
-import type { AIStatus, AuditEvent, Role, User } from "@/lib/openapi.types";
+import type { AIStatus, AuditEvent, User } from "@/lib/openapi.types";
 
 export default function SettingsPage() {
-  const { user: me, hasRole, setSession } = useAuth();
-  const [users, setUsers] = useState<User[]>([]);
+  const { hasRole, setSession } = useAuth();
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [auditFilter, setAuditFilter] = useState("");
   const [ai, setAi] = useState<AIStatus | null>(null);
 
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("viewer");
 
   const [curPwd, setCurPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
@@ -61,46 +56,6 @@ export default function SettingsPage() {
   useEffect(() => {
     load();
   }, []);
-
-  const handleAddUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setMessage(null);
-    try {
-      await api.createUser({ email, full_name: fullName, password, role });
-      setEmail("");
-      setFullName("");
-      setPassword("");
-      setMessage("Local user created.");
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create user");
-    }
-  };
-
-  const handleToggleUser = async (target: User) => {
-    setError(null);
-    setMessage(null);
-    try {
-      await api.updateUser(target.id, { is_active: !target.is_active });
-      setMessage(`Updated ${target.email}.`);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update user");
-    }
-  };
-
-  const handleChangeRole = async (target: User, nextRole: Role) => {
-    setError(null);
-    setMessage(null);
-    try {
-      await api.updateUser(target.id, { role: nextRole });
-      setMessage(`Updated role for ${target.email} to ${nextRole}.`);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update role");
-    }
-  };
 
   const handleResetUserPassword = async (e: React.FormEvent) => {
     e.preventDefault();

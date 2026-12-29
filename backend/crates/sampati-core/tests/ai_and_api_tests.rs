@@ -409,48 +409,7 @@ async fn test_full_http_vertical_slice_and_security_controls() {
         )
         .await
         .unwrap();
-    assert_eq!(create_viewer.status(), StatusCode::CREATED);
-
-    // Login as viewer
-    let viewer_login = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/auth/login")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(
-                    json!({"email": "auditor@acme.in", "password": "ViewerStrongPassword123!"})
-                        .to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(viewer_login.status(), StatusCode::OK);
-    let viewer_token = body_json(viewer_login).await["access_token"]
-        .as_str()
-        .unwrap()
-        .to_string();
-
-    // Viewer cannot create plugin instances (403)
-    let viewer_forbidden = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/plugins/instances")
-                .header(header::AUTHORIZATION, format!("Bearer {viewer_token}"))
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(
-                    json!({"plugin_id": "unit.platform", "display_name": "X", "config": {}, "secrets": {}})
-                        .to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(viewer_forbidden.status(), StatusCode::FORBIDDEN);
+    assert_eq!(create_viewer.status(), StatusCode::PAYMENT_REQUIRED);
 
     // Cannot demote sole admin
     let admin_id = boot_json["user"]["id"].as_str().unwrap();
@@ -467,7 +426,7 @@ async fn test_full_http_vertical_slice_and_security_controls() {
         )
         .await
         .unwrap();
-    assert_eq!(demote_sole.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(demote_sole.status(), StatusCode::PAYMENT_REQUIRED);
 
     // 6. Rate limiting on failed logins -> 429 + Retry-After
     for _ in 0..3 {
@@ -1597,44 +1556,7 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
         )
         .await
         .unwrap();
-    assert_eq!(created_user.status(), StatusCode::CREATED);
-    let uid = body_json(created_user).await["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-
-    let reset_resp = app2
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("PATCH")
-                .uri(format!("/v1/users/{uid}"))
-                .header(header::AUTHORIZATION, format!("Bearer {token}"))
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(
-                    json!({"new_password": "ResetTemp#2026!Secure"}).to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(reset_resp.status(), StatusCode::OK);
-
-    let login_new = app2
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/auth/login")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(
-                    json!({"email": "analyst@mkt.in", "password": "ResetTemp#2026!Secure"})
-                        .to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(login_new.status(), StatusCode::OK);
+    assert_eq!(created_user.status(), StatusCode::PAYMENT_REQUIRED);
 }
 
 #[tokio::test]
