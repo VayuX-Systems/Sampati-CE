@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { CheckCircle2, ChevronDown, Download, FileCheck2, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CopyChip } from "@/components/CopyChip";
@@ -225,7 +226,7 @@ export default function EvidencePage() {
                         display={ev.content_hash.slice(0, 12)}
                         prefix="sha256:"
                       />
-                      <span className="tabular-nums">{new Date(ev.collected_at).toLocaleString()}</span>
+                      <span className="tabular-nums">{formatDateTime(currentLocale(), ev.collected_at)}</span>
                       <span
                         onClick={() => toggleExpanded(ev.id)}
                         aria-hidden="true"
@@ -396,7 +397,7 @@ export default function EvidencePage() {
                       </span>
                       {m.expires_at && (
                         <span className="tabular-nums rounded bg-saffron-50 px-2 py-0.5 text-[10px] font-semibold text-saffron-700">
-                          Expires {new Date(m.expires_at).toLocaleDateString()}
+                          Expires {formatDateTime(currentLocale(), m.expires_at)}
                         </span>
                       )}
                     </div>

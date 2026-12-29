@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import {
   CheckCircle2,
   Download,
@@ -358,7 +359,7 @@ export default function ExportsPage() {
                           {exp.created_by}
                         </td>
                         <td className="tabular-nums px-4 py-3.5 text-xs text-slate-600">
-                          {new Date(exp.created_at).toLocaleString()}
+                          {formatDateTime(currentLocale(), exp.created_at)}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <button

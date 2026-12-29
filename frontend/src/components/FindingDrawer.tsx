@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { CheckCircle2, RefreshCw, Sparkles, X } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
@@ -352,7 +353,7 @@ export function FindingDrawer({
                             : `INITIAL: ${h.new_status.toUpperCase()}`}
                         </span>
                         <span className="tabular-nums text-[11px] text-slate-500">
-                          {new Date(h.created_at).toLocaleString()}
+                          {formatDateTime(currentLocale(), h.created_at)}
                         </span>
                       </div>
                       <p className="mt-1 leading-relaxed text-slate-600">{h.reason}</p>

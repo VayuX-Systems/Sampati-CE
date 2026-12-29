@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, RotateCcw, Search, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -268,7 +269,7 @@ function FindingsWorkbenchInner() {
                         )}
                       </td>
                       <td className="tabular-nums px-4 py-3.5 text-xs text-slate-500">
-                        {new Date(f.last_seen).toLocaleString()}
+                        {formatDateTime(currentLocale(), f.last_seen)}
                       </td>
                       <td className="px-2 py-3.5 text-slate-500 transition group-hover:text-navy-600">
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />

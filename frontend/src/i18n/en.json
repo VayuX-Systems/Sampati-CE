@@ -269,5 +269,10 @@
     "guideExportTitle": "3. Evidence export",
     "guideExportBody": "Download the findings with their evidence references as CSV or JSON. Files from the demo have DEMO in the name.",
     "guideExportLink": "Open exports"
+  },
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "note": "English UI today; translations welcome via frontend/src/i18n."
   }
 }

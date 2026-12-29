@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import Link from "next/link";
 import {
   Activity,
@@ -523,7 +524,7 @@ export default function OverviewPage() {
                       <span className="font-medium text-navy-900">{ev.actor}</span>
                     </div>
                     <span className="tabular-nums text-slate-500">
-                      {new Date(ev.at).toLocaleString()}
+                      {formatDateTime(currentLocale(), ev.at)}
                     </span>
                   </li>
                 ))}

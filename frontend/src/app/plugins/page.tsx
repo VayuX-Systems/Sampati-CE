@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -689,7 +690,7 @@ function PluginsPageInner() {
                   <span className="tabular-nums">
                     Last collected:{" "}
                     {inst.last_collected_at
-                      ? new Date(inst.last_collected_at).toLocaleString()
+                      ? formatDateTime(currentLocale(), inst.last_collected_at)
                       : "never"}
                   </span>
                 </div>
@@ -1330,7 +1331,7 @@ function PluginsPageInner() {
                     </td>
                     <td className="tabular-nums py-2.5 pr-4">{j.attempts}</td>
                     <td className="tabular-nums py-2.5 pr-4 text-slate-500">
-                      {new Date(j.created_at).toLocaleString()}
+                      {formatDateTime(currentLocale(), j.created_at)}
                     </td>
                     <td className="py-2.5 text-rose-600">{j.error_message || "—"}</td>
                   </tr>

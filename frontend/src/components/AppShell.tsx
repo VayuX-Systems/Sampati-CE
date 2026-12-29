@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
 import { t } from "@/i18n";
+import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 
@@ -158,6 +159,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="mb-2 empty:hidden">
           <ExploreDemoButton variant="dark" />
+        </div>
+        <div className="mb-2">
+          <label htmlFor="locale-select" className="mb-1 block text-[11px] font-medium text-navy-200">
+            {t("language.label")}
+          </label>
+          <select
+            id="locale-select"
+            value={CATALOGUE_LOCALES.includes(currentLocale() as (typeof CATALOGUE_LOCALES)[number]) ? currentLocale() : "en"}
+            onChange={(event) => {
+              document.cookie = `${LOCALE_COOKIE}=${encodeURIComponent(event.target.value)}; path=/; max-age=31536000; samesite=lax`;
+              window.location.reload();
+            }}
+            className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white"
+          >
+            <option value="en" className="text-navy-950">
+              {t("language.english")}
+            </option>
+          </select>
+          <p className="mt-1 text-[10px] leading-snug text-navy-300">{t("language.note")}</p>
         </div>
         <button
           type="button"

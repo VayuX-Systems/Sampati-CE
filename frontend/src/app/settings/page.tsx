@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { Bot, CheckCircle2, KeyRound, Lock, Shield, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { t } from "@/i18n";
@@ -527,7 +528,7 @@ export default function SettingsPage() {
               {events.map((ev) => (
                 <tr key={ev.id} className="hover:bg-slate-50/60">
                   <td className="tabular-nums py-2.5 pr-4 text-slate-500">
-                    {new Date(ev.at).toLocaleString()}
+                    {formatDateTime(currentLocale(), ev.at)}
                   </td>
                   <td className="py-2.5 pr-4">
                     <code className="rounded bg-navy-50 px-1.5 py-0.5 font-mono font-semibold text-navy-700">
