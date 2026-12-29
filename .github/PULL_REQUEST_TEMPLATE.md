@@ -15,6 +15,6 @@ Describe the change and link any relevant issue (`Fixes #<number>`).
 
 - [ ] Keeps core engine (`backend/`) and dashboard (`frontend/`) free of hard-coded platforms or laws.
 - [ ] Keeps Enterprise-only (`PCL`) code out of `sampati-ce` (`AGPL-3.0`) per [`docs/adr/0006-community-vs-enterprise-scope.md`](https://github.com/VayuX-Systems/Sampati-CE/blob/Development/docs/adr/0006-community-vs-enterprise-scope.md).
-- [ ] Preserves deterministic, auditable compliance logic (no unverifiable black-box AI in the core evidence path).
-- [ ] Local gates pass, or the exact command and failure are recorded below: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`, and dashboard `npm run lint`, `npm test`, `npm run build` (if the dashboard changed).
-- [ ] Regenerated `docs/DATA_MODEL.md` (and checked `docs/ARCHITECTURE.md` still matches) if schema, modules, or pack structure changed.
+- [ ] Preserves deterministic evaluator invariants (missing, stale, `partial`, or `error` evidence -> `unknown`, never `pass`).
+- [ ] Local gates pass: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, AI evals, and `npm run lint && npm run typecheck && npm run build`.
+- [ ] Regenerated `docs/openapi.json` and `frontend/src/lib/openapi.generated.d.ts` if API DTOs changed.
