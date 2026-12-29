@@ -8,6 +8,36 @@
   --surface-bg: #f3f6fb;
   --surface-card: #ffffff;
   --border-subtle: #e2e8f0;
+  /* Design-system tokens (issue #46): see docs/design-system.md. */
+  --text-primary: #0b1930;
+  --text-muted: #475569;
+  --accent: var(--vayux-orange);
+  --focus-ring: #1a3a6b;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --space-page: 24px;
+  --space-card: 16px;
+  --font-sans: Carlito, Calibri, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-bg: #0b1930;
+    --surface-card: #12294d;
+    --border-subtle: #24406e;
+    --text-primary: #f3f6fb;
+    --text-muted: #b6c3d9;
+    --focus-ring: #f2a33a;
+  }
+}
+
+[data-theme="dark"] {
+  --surface-bg: #0b1930;
+  --surface-card: #12294d;
+  --border-subtle: #24406e;
+  --text-primary: #f3f6fb;
+  --text-muted: #b6c3d9;
+  --focus-ring: #f2a33a;
 }
 
 html,
