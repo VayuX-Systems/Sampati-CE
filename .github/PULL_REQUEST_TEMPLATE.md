@@ -13,8 +13,8 @@ Describe the change and link any relevant issue (`Fixes #<number>`).
 
 ## Architecture & Quality Checklist
 
-- [ ] **No tenant-specific logic in core**: New core code is generic; tenant/customer specifics live in a pack or tenant configuration.
-- [ ] **Local-first preserved**: No new mandatory cloud dependency or phone-home; outbound calls are opt-in and documented.
-- [ ] **Pack changes**: Source/citation for any new or changed regulatory rule content is given in the Summary, and pack metadata/versioning is updated.
-- [ ] **Tests**: `cargo test` (and dashboard `npm run build`/`npm run lint` if UI changed) pass; new behaviour has tests.
-- [ ] **Docs**: `CHANGELOG.md` [Unreleased] and any affected docs updated.
+- [ ] Keeps core tenant-agnostic and pack-agnostic (no hard-coded tenant, sector, or framework logic in the core engine).
+- [ ] Keeps Enterprise (EE) capabilities out of this repository; CE must remain fully functional on its own.
+- [ ] Preserves local-first operation and the offline licensing model (no mandatory cloud dependency).
+- [ ] Local gates pass, or the exact command and failure are recorded below: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`, and dashboard `npm run lint`, `npm test`, `npm run build` (if the dashboard changed).
+- [ ] Regenerated `docs/DATA_MODEL.md` (and checked `docs/ARCHITECTURE.md` still matches) if schema, modules, or pack structure changed.
