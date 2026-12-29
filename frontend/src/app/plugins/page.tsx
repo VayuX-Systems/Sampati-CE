@@ -1111,7 +1111,7 @@ function PluginsPageInner() {
               </a>
             </div>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
               {visibleMarketplace.map((item) => {
                 const verEntry = pickMarketplaceVersion(item);
                 const status = verEntry?.verification.status ?? "pending";
@@ -1124,7 +1124,7 @@ function PluginsPageInner() {
                 return (
                   <div
                     key={item.plugin_id}
-                    className={`flex flex-col rounded-2xl border p-4 transition hover:bg-white ${
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition hover:bg-white ${
                       isRevoked
                         ? "border-rose-300 bg-rose-50/40"
                         : isReviewed
@@ -1190,7 +1190,7 @@ function PluginsPageInner() {
                         </span>
                       ))}
                     </div>
-                    <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 min-w-0 flex-1 break-words text-xs leading-relaxed text-slate-600">
                       {item.description}
                     </p>
                     {!isReviewed && !isRevoked && (
@@ -1210,7 +1210,7 @@ function PluginsPageInner() {
                       </div>
                     )}
                     {verEntry && (
-                      <div className="mt-3 space-y-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
+                      <div className="mt-3 min-w-0 space-y-1 overflow-hidden rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           {isReviewed ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
@@ -1233,7 +1233,7 @@ function PluginsPageInner() {
                             {verEntry.commit_sha.slice(0, 12)}
                           </span>
                         </div>
-                        <div className="truncate text-[10px] text-slate-500">
+                        <div className="min-w-0 truncate text-[10px] text-slate-500">
                           SHA-256: {verEntry.artifact_sha256}
                         </div>
                       </div>

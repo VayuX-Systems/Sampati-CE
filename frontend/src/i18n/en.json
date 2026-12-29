@@ -225,8 +225,8 @@
   },
   "settings": {
     "title": "Settings & Audit",
-    "subtitle": "Local users & basic roles, BYOK AI assistant status, Indian PII redaction preview, and append-only audit log.",
-    "usersHeading": "Local users & roles",
+    "subtitle": "Single local admin, BYOK AI assistant status, Indian PII redaction preview, and append-only audit log.",
+    "usersHeading": "Team access",
     "aiHeading": "AI assistant (BYOK)",
     "piiTesterHeading": "Indian PII redaction tester",
     "auditHeading": "Append-only audit log",

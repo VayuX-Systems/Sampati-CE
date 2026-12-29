@@ -696,7 +696,9 @@ pub async fn create_user(
 ) -> Result<(StatusCode, Json<UserOut>), ApiError> {
     let auth_user = authenticate(&state, &headers)?;
     require_min_role(&auth_user, Role::Admin)?;
-
+    if state.extensions.edition() == "community" {
+        return Err(ApiError::new(StatusCode::PAYMENT_REQUIRED, "Multi-user RBAC is an Enterprise Edition feature. Community Edition supports a single local admin."));
+    }
     let role = Role::parse(&req.role).map_err(ApiError::bad_request)?;
     let email = req.email.trim().to_ascii_lowercase();
     if !email.contains('@') {
@@ -764,7 +766,9 @@ pub async fn update_user(
 ) -> Result<Json<UserOut>, ApiError> {
     let auth_user = authenticate(&state, &headers)?;
     require_min_role(&auth_user, Role::Admin)?;
-
+    if state.extensions.edition() == "community" && (req.role.is_some() || req.is_active.is_some()) {
+        return Err(ApiError::new(StatusCode::PAYMENT_REQUIRED, "Multi-user RBAC is an Enterprise Edition feature. Community Edition supports a single local admin."));
+    }
     // Hash off the async executor, before taking the database lock.
     let precomputed_hash = match req.new_password.clone() {
         Some(raw_pwd) => Some(

@@ -44,12 +44,10 @@ export default function SettingsPage() {
 
   const load = async (filterVal = auditFilter) => {
     try {
-      const [u, a, s] = await Promise.all([
-        api.listUsers(),
+      const [a, s] = await Promise.all([
         api.listAuditEvents(filterVal.trim() || undefined),
         api.aiStatus(),
       ]);
-      setUsers(u);
       setEvents(a);
       setAi(s);
       setAiProvider((s.provider as "none" | "openai" | "anthropic" | "ollama") || "none");
@@ -194,131 +192,9 @@ export default function SettingsPage() {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">
-                {t("settings.usersHeading")}
-              </h2>
+              <h2 className="text-base font-bold tracking-tight text-navy-900">Team access</h2>
             </div>
-            <ul className="mt-3 divide-y divide-slate-100">
-              {users.map((u) => (
-                <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <div>
-                    <div className="font-semibold text-navy-900">
-                      {u.full_name}{" "}
-                      {!u.is_active && (
-                        <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                          Inactive
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-slate-500">{u.email}</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {hasRole("admin") ? (
-                      <>
-                        <select
-                          aria-label={`Role for ${u.email}`}
-                          value={u.role}
-                          onChange={(e) => handleChangeRole(u, e.target.value as Role)}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold uppercase text-navy-700"
-                        >
-                          <option value="viewer">viewer</option>
-                          <option value="editor">editor</option>
-                          <option value="admin">admin</option>
-                        </select>
-                        {me?.id !== u.id && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTarget(u);
-                                setResetPasswordVal("");
-                              }}
-                              aria-label={`Reset pwd for ${u.email}`}
-                              className="rounded-lg border border-saffron-300 bg-saffron-50 px-2.5 py-1 text-[11px] font-semibold text-saffron-700 transition hover:bg-saffron-100"
-                            >
-                              Reset pwd
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleUser(u)}
-                              aria-label={`${u.is_active ? "Deactivate" : "Reactivate"} ${u.email}`}
-                              className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
-                            >
-                              {u.is_active ? "Deactivate" : "Reactivate"}
-                            </button>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <span className="rounded bg-navy-50 px-2 py-0.5 text-xs font-bold uppercase text-navy-700">
-                        {u.role}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            {hasRole("admin") && (
-              <form onSubmit={handleAddUser} className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label htmlFor="settings-new-user-name" className="sr-only">
-                    Full name
-                  </label>
-                  <input
-                    id="settings-new-user-name"
-                    required
-                    placeholder="Full name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
-                  />
-                  <label htmlFor="settings-new-user-email" className="sr-only">
-                    Email address
-                  </label>
-                  <input
-                    id="settings-new-user-email"
-                    required
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
-                  />
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label htmlFor="settings-new-user-password" className="sr-only">
-                    Password (10 or more characters)
-                  </label>
-                  <input
-                    id="settings-new-user-password"
-                    required
-                    type="password"
-                    minLength={10}
-                    placeholder="Password (10+ chars)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
-                  />
-                  <select
-                    aria-label="User role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as Role)}
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-navy-800"
-                  >
-                    <option value="viewer">Viewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700"
-                >
-                  Add local user
-                </button>
-              </form>
-            )}
+            <p className="mt-2 text-sm text-slate-600">Community Edition supports a single local admin. Multi-user access with roles (RBAC) is available in Sampati Enterprise Edition.</p>
           </div>
 
           <form
