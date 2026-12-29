@@ -25,7 +25,11 @@ fn plugins_dir() -> PathBuf {
 fn relative_md_refs(text: &str) -> Vec<String> {
     let mut refs = Vec::new();
     for token in text.split(|c: char| {
-        c.is_whitespace() || matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | '`' | ',')
+        c.is_whitespace()
+            || matches!(
+                c,
+                '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | '`' | ','
+            )
     }) {
         let token = token.trim_end_matches(['.', ';', ':']);
         if !token.ends_with(".md") {
@@ -66,8 +70,8 @@ fn pack_readme_relative_md_refs_resolve() {
 
     let mut broken = Vec::new();
     for readme in &readmes {
-        let text = fs::read_to_string(readme)
-            .unwrap_or_else(|e| panic!("read {}: {e}", readme.display()));
+        let text =
+            fs::read_to_string(readme).unwrap_or_else(|e| panic!("read {}: {e}", readme.display()));
         let base = readme.parent().expect("README has a parent directory");
         for reference in relative_md_refs(&text) {
             let target = base.join(&reference);
