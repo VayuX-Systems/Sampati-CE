@@ -25,7 +25,6 @@ pub struct Settings {
     pub default_org_name: String,
     pub default_entity_name: String,
     pub default_entity_industry: String,
-    pub default_schedule_cron: String,
     pub ai_provider: String,
     pub ai_model: String,
     pub ai_api_key: String,
@@ -204,7 +203,6 @@ impl Settings {
             default_entity_name: std::env::var("SAMPATI_DEFAULT_ENTITY_NAME").unwrap_or_default(),
             default_entity_industry: std::env::var("SAMPATI_DEFAULT_ENTITY_INDUSTRY")
                 .unwrap_or_default(),
-            default_schedule_cron: env_or("SAMPATI_DEFAULT_SCHEDULE_CRON", "0 */6 * * *"),
             ai_provider: env_or("SAMPATI_AI_PROVIDER", "none").to_lowercase(),
             ai_model: std::env::var("SAMPATI_AI_MODEL").unwrap_or_default(),
             ai_api_key: std::env::var("SAMPATI_AI_API_KEY").unwrap_or_default(),
@@ -247,7 +245,6 @@ impl Settings {
             default_org_name: String::new(),
             default_entity_name: String::new(),
             default_entity_industry: String::new(),
-            default_schedule_cron: "0 */6 * * *".to_string(),
             ai_provider: "none".to_string(),
             ai_model: String::new(),
             ai_api_key: String::new(),
