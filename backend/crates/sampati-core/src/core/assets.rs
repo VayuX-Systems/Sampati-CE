@@ -116,7 +116,11 @@ impl AssetRegister {
     pub fn suggest_from_plugins(&mut self, suggestions: &[(String, String, AssetType)]) -> usize {
         let mut added = 0;
         for (plugin_id, name, asset_type) in suggestions {
-            if self.assets.iter().any(|a| a.name.eq_ignore_ascii_case(name)) {
+            if self
+                .assets
+                .iter()
+                .any(|a| a.name.eq_ignore_ascii_case(name))
+            {
                 continue;
             }
             let id = format!(

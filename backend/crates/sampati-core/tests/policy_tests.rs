@@ -19,7 +19,11 @@ fn templates_are_marked_as_templates_not_legal_advice() {
     let templates = builtin_templates();
     assert!(templates.len() >= 4);
     for template in &templates {
-        assert!(template.body.contains("not legal advice"), "{}", template.id);
+        assert!(
+            template.body.contains("not legal advice"),
+            "{}",
+            template.id
+        );
         assert!(!template.framework_refs.is_empty(), "{}", template.id);
     }
 }
@@ -28,24 +32,38 @@ fn templates_are_marked_as_templates_not_legal_advice() {
 fn versioning_and_acknowledgement_tracking() {
     let mut policy = policy();
     let users = vec!["alice".to_string(), "bob".to_string()];
-    policy.acknowledge("alice", 1, "2026-12-29T01:00:00Z").unwrap();
+    policy
+        .acknowledge("alice", 1, "2026-12-29T01:00:00Z")
+        .unwrap();
     assert_eq!(policy.pending_users(&users), vec!["bob".to_string()]);
     assert_eq!(policy.acknowledgement_rate(&users), 0.5);
-    assert!(policy.acknowledge("alice", 1, "2026-12-29T02:00:00Z").is_err());
+    assert!(
+        policy
+            .acknowledge("alice", 1, "2026-12-29T02:00:00Z")
+            .is_err()
+    );
     assert_eq!(
         policy.publish_new_version("MFA everywhere.", "2027-01-01T00:00:00Z", "Add MFA"),
         2
     );
     assert_eq!(policy.pending_users(&users).len(), 2);
-    assert!(policy.acknowledge("alice", 1, "2027-01-02T00:00:00Z").is_err());
-    policy.acknowledge("alice", 2, "2027-01-02T00:00:00Z").unwrap();
+    assert!(
+        policy
+            .acknowledge("alice", 1, "2027-01-02T00:00:00Z")
+            .is_err()
+    );
+    policy
+        .acknowledge("alice", 2, "2027-01-02T00:00:00Z")
+        .unwrap();
     assert_eq!(policy.acknowledgement_rate(&users), 0.5);
 }
 
 #[test]
 fn acknowledgement_evidence_exports_with_framework_mapping() {
     let mut policy = policy();
-    policy.acknowledge("alice", 1, "2026-12-29T01:00:00Z").unwrap();
+    policy
+        .acknowledge("alice", 1, "2026-12-29T01:00:00Z")
+        .unwrap();
     let csv = policy.export_acknowledgements_csv();
     assert!(csv.starts_with("policy_id,policy_title,version,"));
     assert!(csv.contains("access-control,Access Control Policy,1,alice,"));

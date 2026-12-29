@@ -87,7 +87,11 @@ pub fn builtin_common_controls() -> Vec<CommonControl> {
                 ("NIST CSF", "PR.AA-05", "high"),
                 ("CIS Controls", "3.3 / 5.4", "high"),
                 ("GDPR", "Art. 32", "medium"),
-                ("Essential Eight", "Restrict administrative privileges", "high"),
+                (
+                    "Essential Eight",
+                    "Restrict administrative privileges",
+                    "high",
+                ),
                 ("IT SPDI", "Rule 8", "low"),
             ],
         ),
@@ -181,7 +185,11 @@ pub fn builtin_common_controls() -> Vec<CommonControl> {
                 ("ISO 27001", "A.8.8 technical vulnerabilities", "high"),
                 ("NIST CSF", "ID.RA-01", "high"),
                 ("CIS Controls", "7.1 / 7.5", "high"),
-                ("Essential Eight", "Patch applications / operating systems", "high"),
+                (
+                    "Essential Eight",
+                    "Patch applications / operating systems",
+                    "high",
+                ),
                 ("CERT-In", "Directions: vulnerability reporting", "low"),
             ],
         ),
@@ -365,7 +373,11 @@ pub fn builtin_common_controls() -> Vec<CommonControl> {
                 ("NIST CSF", "ID.RA-01 / GV.RM-01", "high"),
                 ("CIS Controls", "3.1 (process)", "low"),
                 ("GDPR", "Art. 35 DPIA", "medium"),
-                ("DPDP", "s.10 significant data fiduciary (where applicable)", "low"),
+                (
+                    "DPDP",
+                    "s.10 significant data fiduciary (where applicable)",
+                    "low",
+                ),
             ],
         ),
         control(

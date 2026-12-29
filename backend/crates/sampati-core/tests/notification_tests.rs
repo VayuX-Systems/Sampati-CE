@@ -30,7 +30,10 @@ fn preferences_are_opt_in_with_no_spam_defaults() {
         ..Default::default()
     };
     assert!(prefs.should_send(NotificationChannel::Slack, NotificationEvent::NewFinding));
-    assert!(!prefs.should_send(NotificationChannel::Slack, NotificationEvent::EvidenceExpiring));
+    assert!(!prefs.should_send(
+        NotificationChannel::Slack,
+        NotificationEvent::EvidenceExpiring
+    ));
     assert!(!prefs.should_send(NotificationChannel::Email, NotificationEvent::NewFinding));
 }
 
@@ -42,11 +45,16 @@ fn every_event_type_builds_deliverable_payloads() {
         NotificationEvent::EvidenceExpiring,
         NotificationEvent::CollectionFailure,
     ] {
-        let note = Notification { event, ..notification() };
-        assert!(slack_payload(&note)["text"]
-            .as_str()
-            .unwrap()
-            .contains(event.title()));
+        let note = Notification {
+            event,
+            ..notification()
+        };
+        assert!(
+            slack_payload(&note)["text"]
+                .as_str()
+                .unwrap()
+                .contains(event.title())
+        );
         assert_eq!(teams_payload(&note)["type"], "message");
         let (subject, body) = email_message(&note);
         assert!(subject.contains(event.title()));

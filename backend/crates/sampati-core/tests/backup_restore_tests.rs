@@ -31,8 +31,7 @@ fn backup_wipe_restore_round_trip_verifies() {
     verify_backup(&manifest, &restored).unwrap();
     // Manifest survives a JSON round trip (it is stored beside the files).
     let raw = serde_json::to_string(&manifest).unwrap();
-    let parsed: sampati_core::core::backup::BackupManifest =
-        serde_json::from_str(&raw).unwrap();
+    let parsed: sampati_core::core::backup::BackupManifest = serde_json::from_str(&raw).unwrap();
     verify_backup(&parsed, &restored).unwrap();
 }
 
@@ -45,7 +44,10 @@ fn corrupt_missing_or_extra_files_are_detected_not_restored() {
     corrupt[0].content[0] ^= 0xFF;
     assert!(verify_backup(&manifest, &corrupt).is_err());
 
-    assert!(verify_backup(&manifest, &original[..2]).is_err(), "missing file");
+    assert!(
+        verify_backup(&manifest, &original[..2]).is_err(),
+        "missing file"
+    );
 
     let mut extra = original.clone();
     extra.push(BackupFile {
@@ -56,7 +58,10 @@ fn corrupt_missing_or_extra_files_are_detected_not_restored() {
 
     let mut edited = manifest.clone();
     edited.created_at = "2020-01-01T00:00:00Z".into();
-    assert!(verify_backup(&edited, &original).is_err(), "edited manifest");
+    assert!(
+        verify_backup(&edited, &original).is_err(),
+        "edited manifest"
+    );
 }
 
 #[test]

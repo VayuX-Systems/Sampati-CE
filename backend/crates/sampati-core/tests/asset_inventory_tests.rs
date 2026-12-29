@@ -29,7 +29,9 @@ fn manual_assets_validate_and_link_to_controls() {
     assert!(register.add(bad).is_err());
     assert_eq!(register.assets_for_control("DPDP-8.5").len(), 1);
     assert_eq!(
-        register.by_classification(DataClassification::Restricted).len(),
+        register
+            .by_classification(DataClassification::Restricted)
+            .len(),
         1
     );
 }
@@ -39,8 +41,16 @@ fn plugin_suggestions_dedupe_by_name() {
     let mut register = AssetRegister::default();
     register.add(asset("db-1", "Customer DB")).unwrap();
     let suggestions = vec![
-        ("aws".to_string(), "customer db".to_string(), AssetType::DataStore),
-        ("aws".to_string(), "Billing API".to_string(), AssetType::Application),
+        (
+            "aws".to_string(),
+            "customer db".to_string(),
+            AssetType::DataStore,
+        ),
+        (
+            "aws".to_string(),
+            "Billing API".to_string(),
+            AssetType::Application,
+        ),
     ];
     assert_eq!(register.suggest_from_plugins(&suggestions), 1);
     assert_eq!(register.suggest_from_plugins(&suggestions), 0);
