@@ -37,3 +37,18 @@ npx sampati-sdk marketplace submit ../plugins/sampati-plugin-my-platform \
   --repo https://github.com/YOUR_ORG/sampati-plugin-my-platform \
   --out ./marketplace
 ```
+
+## Marketplace Quality Badges & Publisher Criteria
+
+Badges shown on `/plugins` are computed strictly from the marketplace registry (`frontend/src/lib/marketplace-badges.ts`), never from self-claimed text in `author.name` or `description`. If the registry does not attest a property (such as independent publisher identity or cryptographic signatures in v1), no badge is rendered for it.
+
+| Badge | Criteria in registry metadata |
+|---|---|
+| **Reviewed** | Active release matches `latest_verified_version` and has `verification.status: "verified"` with non-empty `reviewed_by` and a valid `reviewed_at` timestamp |
+| **Unreviewed** | Missing complete maintainer review metadata or valid timestamp |
+| **Revoked** | `verification.status: "revoked"` (install blocked) |
+| **Commit pinned** | `commit_sha` is a 40-character lowercase Git commit SHA |
+| **SHA-256 pinned** | Both `artifact_sha256` and `manifest_sha256` are 64-character lowercase hex digests |
+| **Updated YYYY-MM-DD** | Valid `published_at` timestamp on the release entry |
+
+Publisher verification and cryptographic signature badges are intentionally omitted until registry metadata attests them; the install dialog still warns on every unsigned or unreviewed release before installation.
