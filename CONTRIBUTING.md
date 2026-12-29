@@ -75,3 +75,17 @@ Run locally (or `make check-all`):
 
 - **Bugs / Feature requests:** Use [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
 - **Security vulnerabilities:** **Never** open a public issue. Email `contact@vayuxsystems.com` per [`SECURITY.md`](SECURITY.md).
+
+---
+
+## Supply-chain pins and how they get bumped
+
+GitHub Actions are pinned to full commit SHAs (version in the trailing
+comment), Docker base images to digests (tag kept for readability), and the
+installers default to a pinned released version instead of `latest`.
+Pinning without an update path rots, so Dependabot
+(`.github/dependabot.yml`) proposes weekly bumps for Cargo, npm, GitHub
+Actions, Docker base images and Compose images against `Development`.
+Review pin-bump PRs like any other change: CI must be green, and a bump that
+changes behaviour gets the same scrutiny as a code change. Never re-float a
+pin to a tag or `latest` to make a build pass.

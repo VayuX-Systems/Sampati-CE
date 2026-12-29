@@ -1,6 +1,7 @@
-# syntax=docker/dockerfile:1
+# Base images are digest-pinned (resolved 2026-12-29); Dependabot's docker
+# ecosystem proposes bumps. Keep the tag for readability.
 
-FROM rust:1-bookworm AS builder
+FROM rust:1-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS builder
 WORKDIR /build
 
 COPY Cargo.toml Cargo.lock ./
@@ -21,7 +22,7 @@ COPY crates ./crates
 RUN touch crates/sampati-core/src/lib.rs crates/sampati-ce/src/main.rs \
     && cargo build --release --locked --bin sampati-ce
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
 WORKDIR /app
 
 ENV SAMPATI_ENV=production \
