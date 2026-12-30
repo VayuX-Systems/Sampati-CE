@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#f3f6fb] px-4 text-navy-700"
+        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#fafaf7] px-4 text-navy-700"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
           <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
@@ -192,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="surface-ambient flex min-h-screen flex-col bg-[#f3f6fb] lg:flex-row">
+    <div className="surface-ambient flex min-h-screen flex-col bg-[#fafaf7] lg:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"

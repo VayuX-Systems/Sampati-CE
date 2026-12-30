@@ -20,7 +20,7 @@ export function PostureRing({
 
   const isHealthy = clamped >= 80;
   const isWarning = clamped >= 50 && clamped < 80;
-  const gradStart = isHealthy ? "#10B981" : isWarning ? "#F2A33A" : "#F43F5E";
+  const gradStart = isHealthy ? "#10B981" : isWarning ? "#C8102E" : "#F43F5E";
   const gradEnd = isHealthy ? "#059669" : isWarning ? "#D97706" : "#E11D48";
   const badgeStyle = isHealthy
     ? "bg-emerald-50 text-emerald-700 border-emerald-200"

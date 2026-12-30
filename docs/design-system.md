@@ -11,8 +11,8 @@ complete redesign before the screens change would be dishonest.
 Colour, type, spacing, radius and focus tokens are CSS variables with
 light values on `:root` and dark values under
 `prefers-color-scheme: dark` and `[data-theme="dark"]`, aligned with
-the brand palette in `docs/brand/README.md` (navy `#1A3A6B`, orange
-`#F2A33A`, Carlito). Existing screens keep working because the legacy
+the brand palette in `docs/brand/README.md` (ink `#101014`, paper
+`#FAFAF7`, seal vermilion `#C8102E`, Carlito). Existing screens keep working because the legacy
 variable names are preserved.
 
 ## Core screens and information architecture

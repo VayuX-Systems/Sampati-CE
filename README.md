@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/logo-lockup-light.svg" alt="Sampati" width="320"></p>
+
 # Sampati Community Edition (`sampati-ce`)
 
 [![CI](https://github.com/VayuX-Systems/Sampati-CE/actions/workflows/ci.yml/badge.svg)](https://github.com/VayuX-Systems/Sampati-CE/actions/workflows/ci.yml)

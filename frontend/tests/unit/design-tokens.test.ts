@@ -11,8 +11,8 @@ const globals = readFileSync(
 describe("design tokens", () => {
   it("defines brand and semantic tokens for light theme", () => {
     for (const token of [
-      "--vayux-navy: #1a3a6b",
-      "--vayux-orange: #f2a33a",
+      "--vayux-navy: #101014",
+      "--vayux-orange: #c8102e",
       "--surface-bg",
       "--surface-card",
       "--text-primary",

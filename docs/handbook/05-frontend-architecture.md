@@ -1,6 +1,6 @@
 # 05 — Frontend Architecture (`frontend/`)
 
-The dashboard is built with **Next.js 15 App Router**, **React 19**, **TypeScript**, and **Tailwind CSS** using VayuX brand tokens (`#1A3A6B`, `#F2A33A`, `Carlito`).
+The dashboard is built with **Next.js 15 App Router**, **React 19**, **TypeScript**, and **Tailwind CSS** using VayuX brand tokens (`#101014`, `#C8102E`, `Carlito`).
 
 ## Key Characteristics
 
