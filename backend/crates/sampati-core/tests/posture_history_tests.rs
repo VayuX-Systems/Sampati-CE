@@ -1,10 +1,10 @@
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use rusqlite::params;
 use sampati_core::api::{AppState, build_router};
 use sampati_core::config::Settings;
 use sampati_core::core::posture::{load_posture_history, record_posture_snapshot};
+use sampati_core::db::compat::params;
 use sampati_core::db::{Database, TenantScope};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -22,12 +22,12 @@ fn seed_tenant(db: &Database, org: &str, entity: &str) -> TenantScope {
     let now = "2026-01-01T00:00:00+00:00";
     conn.execute(
         "INSERT INTO organizations (id, name, slug, created_at, updated_at) VALUES (?1, ?2, ?1, ?3, ?3)",
-        params![org, format!("Org {org}"), now],
+        sampati_core::db::compat::params![org, format!("Org {org}"), now],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO entities (id, org_id, name, slug, created_at, updated_at) VALUES (?1, ?2, ?3, ?1, ?4, ?4)",
-        params![entity, org, format!("Entity {entity}"), now],
+        sampati_core::db::compat::params![entity, org, format!("Entity {entity}"), now],
     )
     .unwrap();
     TenantScope {
@@ -41,7 +41,7 @@ fn add_control(db: &Database, framework: &str, version: &str, control_id: &str) 
     conn.execute(
         "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, remediation, created_at, updated_at)
          VALUES (?1, 'test.pack', ?2, ?3, ?4, 'title', 'description', 'fix it', ?5, ?5)",
-        params![
+        sampati_core::db::compat::params![
             format!("{framework}-{version}-{control_id}"),
             control_id,
             framework,
@@ -64,7 +64,7 @@ fn set_finding(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, first_seen, last_seen, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, '1', ?5, 'title', 'high', 'res-1', ?6, 'reason', 'fix it', ?7, ?7, ?7, ?7)
          ON CONFLICT(org_id, entity_id, framework, control_id, resource_id) DO UPDATE SET status = excluded.status",
-        params![
+        sampati_core::db::compat::params![
             format!("{}-{framework}-{control_id}", scope.entity_id),
             &scope.org_id,
             &scope.entity_id,

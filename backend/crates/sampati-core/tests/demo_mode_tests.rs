@@ -487,7 +487,7 @@ async fn after_setup_the_demo_needs_a_signed_in_user_and_nobody_is_admin_in_it()
     {
         let conn = inst.state.db.lock();
         let hash = hash_password("StrongViewerPassword123!").unwrap();
-        conn.execute("INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, updated_at) SELECT 'viewer-id', org_id, default_entity_id, 'viewer@example.com', 'Real Viewer', ?1, 'viewer', 1, created_at, updated_at FROM users WHERE email='admin@example.com'", rusqlite::params![hash]).unwrap();
+        conn.execute("INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, updated_at) SELECT 'viewer-id', org_id, default_entity_id, 'viewer@example.com', 'Real Viewer', ?1, 'viewer', 1, created_at, updated_at FROM users WHERE email='admin@example.com'", sampati_core::db::compat::params![hash]).unwrap();
     }
     let (_, login, _) = send(
         app,

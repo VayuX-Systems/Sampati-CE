@@ -1,6 +1,6 @@
+use crate::db::compat::{OptionalExtension, params};
 use axum::http::{HeaderMap, header};
 use cookie::Cookie;
-use rusqlite::{OptionalExtension, params};
 
 use crate::api::AppState;
 use crate::api::error::ApiError;

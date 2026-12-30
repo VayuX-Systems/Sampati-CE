@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use rusqlite::params;
 use sampati_core::core::audit::append_audit_event;
 use sampati_core::core::crypto::{
     KeyRing, decrypt_instance_secrets, rotate_all_secrets, store_encrypted_secret,
@@ -9,6 +8,7 @@ use sampati_core::core::security::{
     Role, create_access_token, decode_access_token, hash_password, verify_password,
 };
 use sampati_core::core::storage::{LocalFilesystemStorage, StorageBackend, sanitize_filename};
+use sampati_core::db::compat::params;
 use sampati_core::db::{Database, TenantScope, now_iso};
 use serde_json::json;
 
@@ -18,12 +18,12 @@ fn seed_two_tenants(db: &Database) -> (TenantScope, TenantScope) {
     for (org, ent) in [("org-a", "ent-a"), ("org-b", "ent-b")] {
         conn.execute(
             "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at) VALUES (?1, ?1, ?1, 'community', 'ce', ?2, ?2)",
-            params![org, &now],
+            sampati_core::db::compat::params![org, &now],
         )
         .unwrap();
         conn.execute(
             "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at) VALUES (?1, ?2, ?1, ?1, 'Tech', 'IN', ?3, ?3)",
-            params![ent, org, &now],
+            sampati_core::db::compat::params![ent, org, &now],
         )
         .unwrap();
     }
@@ -105,7 +105,7 @@ fn test_evidence_and_audit_immutability_triggers() {
     conn.execute(
         "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
          VALUES ('ev-1', ?1, ?2, NULL, '1.0.0', 'ref.mock', 'iam', 'u1', 'User 1', 'complete', NULL, '{}', '{}', 'abc', NULL, ?3, ?3)",
-        params![&scope_a.org_id, &scope_a.entity_id, &now],
+        sampati_core::db::compat::params![&scope_a.org_id, &scope_a.entity_id, &now],
     )
     .unwrap();
 
@@ -138,7 +138,7 @@ fn test_evidence_and_audit_immutability_triggers() {
     let stored_meta: String = conn
         .query_row(
             "SELECT metadata_json FROM audit_events WHERE id = ?1",
-            params![&audit_id],
+            sampati_core::db::compat::params![&audit_id],
             |r| r.get(0),
         )
         .unwrap();
@@ -147,14 +147,17 @@ fn test_evidence_and_audit_immutability_triggers() {
 
     let au_upd = conn.execute(
         "UPDATE audit_events SET action = 'tampered' WHERE id = ?1",
-        params![&audit_id],
+        sampati_core::db::compat::params![&audit_id],
     );
     assert!(
         au_upd.is_err(),
         "audit_events UPDATE must be blocked by trigger"
     );
 
-    let au_del = conn.execute("DELETE FROM audit_events WHERE id = ?1", params![&audit_id]);
+    let au_del = conn.execute(
+        "DELETE FROM audit_events WHERE id = ?1",
+        sampati_core::db::compat::params![&audit_id],
+    );
     assert!(
         au_del.is_err(),
         "audit_events DELETE must be blocked by trigger"

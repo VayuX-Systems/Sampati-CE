@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 
+use crate::db::compat::{Connection, OptionalExtension, params};
 use chrono::{DateTime, Utc};
 use flate2::read::GzDecoder;
-use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tar::{Archive, EntryType};

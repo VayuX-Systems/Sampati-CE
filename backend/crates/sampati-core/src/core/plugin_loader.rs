@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::process::Stdio;
 use std::time::Duration;
 
-use rusqlite::{Connection, params};
+use crate::db::compat::{Connection, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::AsyncWriteExt;

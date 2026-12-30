@@ -9,6 +9,9 @@ pub struct Settings {
     pub log_level: String,
     pub bind_addr: String,
     pub database_path: PathBuf,
+    /// PostgreSQL connection URL (SAMPATI_DATABASE_URL or DATABASE_URL).
+    /// When set, the runtime uses PostgreSQL instead of the SQLite file.
+    pub database_url: Option<String>,
     pub storage_dir: PathBuf,
     pub plugins_dir: PathBuf,
     pub encryption_keys: Vec<String>,
@@ -158,6 +161,11 @@ impl Settings {
             .collect();
 
         let database_path = PathBuf::from(env_or("SAMPATI_DATABASE_PATH", "./data/sampati.db"));
+        let database_url = std::env::var("SAMPATI_DATABASE_URL")
+            .ok()
+            .or_else(|| std::env::var("DATABASE_URL").ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
         let storage_dir = PathBuf::from(env_or("SAMPATI_STORAGE_DIR", "./data/evidence_blobs"));
         let demo_dir = std::env::var("SAMPATI_DEMO_DIR")
             .ok()
@@ -171,6 +179,7 @@ impl Settings {
             log_level: env_or("SAMPATI_LOG_LEVEL", "info"),
             bind_addr: env_or("SAMPATI_BIND_ADDR", "0.0.0.0:8000"),
             database_path,
+            database_url,
             storage_dir,
             plugins_dir: PathBuf::from(env_or("SAMPATI_PLUGINS_DIR", "./plugins")),
             encryption_keys,
@@ -229,6 +238,7 @@ impl Settings {
             log_level: "warn".to_string(),
             bind_addr: "127.0.0.1:0".to_string(),
             database_path: temp_dir.join("sampati_test.db"),
+            database_url: None,
             storage_dir: temp_dir.join("blobs"),
             plugins_dir: temp_dir.join("plugins"),
             encryption_keys: vec![generate_ephemeral_secret(32)],

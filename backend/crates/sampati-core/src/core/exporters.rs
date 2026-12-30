@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::db::compat::{Connection, OptionalExtension, params};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::{DateTime, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

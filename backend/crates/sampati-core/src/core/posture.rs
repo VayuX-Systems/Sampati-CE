@@ -7,8 +7,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::db::compat::{Connection, params};
 use chrono::{DateTime, NaiveDate, Utc};
-use rusqlite::{Connection, params};
 use serde::Serialize;
 use uuid::Uuid;
 

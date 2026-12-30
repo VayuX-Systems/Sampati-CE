@@ -1,8 +1,8 @@
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use crate::db::compat::{Connection, OptionalExtension, params};
 use chrono::{Timelike, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 use tracing::{info, warn};

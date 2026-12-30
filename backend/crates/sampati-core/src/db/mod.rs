@@ -2,12 +2,16 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
-use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod compat;
+
+pub use compat::{Connection, OptionalExtension};
+
 const SCHEMA_SQL: &str = include_str!("schema.sql");
 const INTEGRATION_V2_SQL: &str = include_str!("integration_v2.sql");
+const SCHEMA_POSTGRES_SQL: &str = include_str!("schema_postgres.sql");
 
 #[derive(Debug, Clone)]
 pub struct TenantScope {
@@ -28,17 +32,141 @@ impl Database {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Failed creating DB directory: {e}"))?;
         }
-        let conn = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
+        let conn = rusqlite::Connection::open(path)
+            .map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
         Self::init_conn(conn)
     }
 
     pub fn open_in_memory() -> Result<Self, String> {
-        let conn =
-            Connection::open_in_memory().map_err(|e| format!("Failed opening memory DB: {e}"))?;
+        let conn = rusqlite::Connection::open_in_memory()
+            .map_err(|e| format!("Failed opening memory DB: {e}"))?;
         Self::init_conn(conn)
     }
 
-    fn init_conn(conn: Connection) -> Result<Self, String> {
+    /// Open the configured backend: PostgreSQL when `database_url` is a
+    /// postgres:// URL, otherwise the SQLite file at `database_path`
+    /// (`:memory:` supported). This is the entry point servers should use.
+    pub fn open_configured(
+        database_url: Option<&str>,
+        database_path: &Path,
+    ) -> Result<Self, String> {
+        match database_url {
+            Some(url) if url.starts_with("postgres://") || url.starts_with("postgresql://") => {
+                Self::open_postgres(url)
+            }
+            Some(other) => Err(format!(
+                "Unsupported DATABASE_URL scheme in '{other}': expected postgres:// or postgresql:// (SQLite uses SAMPATI_DATABASE_PATH)"
+            )),
+            None if database_path.as_os_str() == ":memory:" => Self::open_in_memory(),
+            None => Self::open(database_path),
+        }
+    }
+
+    /// Connect to PostgreSQL and apply the PostgreSQL schema idempotently.
+    /// Retries briefly so container startup can race the database
+    /// healthcheck without crash-looping. TLS is used when the URL carries
+    /// `sslmode=require` (or stricter).
+    pub fn open_postgres(url: &str) -> Result<Self, String> {
+        let ssl_mode = url
+            .split(['?', '&'])
+            .find_map(|kv| kv.strip_prefix("sslmode="))
+            .unwrap_or("prefer")
+            .to_ascii_lowercase();
+        let mut config: postgres::Config = url
+            .parse()
+            .map_err(|e| format!("Invalid PostgreSQL DATABASE_URL: {e}"))?;
+        Self::connect_postgres(&mut config, &ssl_mode)
+    }
+
+    /// Connect with discrete settings (the EE deployment contract:
+    /// PGHOST/PGPORT/PGDATABASE/PGUSER + password from a secret file, so no
+    /// credential ever appears in a URL or environment listing).
+    pub fn open_postgres_config(
+        host: &str,
+        port: u16,
+        database: &str,
+        user: &str,
+        password: &str,
+        ssl_mode: &str,
+    ) -> Result<Self, String> {
+        let mut config = postgres::Config::new();
+        config
+            .host(host)
+            .port(port)
+            .dbname(database)
+            .user(user)
+            .password(password);
+        Self::connect_postgres(&mut config, &ssl_mode.to_ascii_lowercase())
+    }
+
+    fn connect_postgres(config: &mut postgres::Config, ssl_mode: &str) -> Result<Self, String> {
+        // The synchronous postgres client blocks on its own runtime and
+        // panics inside async contexts; connect on a plain thread. The
+        // client then moves to the compat layer's worker thread.
+        let mut config = config.clone();
+        let ssl_mode = ssl_mode.to_string();
+        std::thread::spawn(move || Self::connect_postgres_blocking(&mut config, &ssl_mode))
+            .join()
+            .map_err(|_| "PostgreSQL connect thread panicked".to_string())?
+    }
+
+    fn connect_postgres_blocking(
+        config: &mut postgres::Config,
+        ssl_mode: &str,
+    ) -> Result<Self, String> {
+        let mut last_err = String::new();
+        let mut client = None;
+        for attempt in 0..30 {
+            let result = match ssl_mode {
+                "disable" | "prefer" | "allow" => config.connect(postgres::NoTls),
+                "require" | "verify-ca" | "verify-full" => {
+                    let mut roots = rustls::RootCertStore::empty();
+                    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+                    let mut tls_config = rustls::ClientConfig::builder()
+                        .with_root_certificates(roots)
+                        .with_no_client_auth();
+                    postgres_rustls::set_postgresql_alpn(&mut tls_config);
+                    let connector = postgres_rustls::MakeTlsConnector::new(
+                        postgres_rustls::tokio_rustls::TlsConnector::from(std::sync::Arc::new(
+                            tls_config,
+                        )),
+                    );
+                    config.connect(connector)
+                }
+                other => {
+                    return Err(format!(
+                        "Unsupported PostgreSQL sslmode '{other}': expected disable, prefer, require, verify-ca or verify-full"
+                    ));
+                }
+            };
+            match result {
+                Ok(c) => {
+                    client = Some(c);
+                    break;
+                }
+                Err(e) => {
+                    last_err = e.to_string();
+                    if attempt < 29 {
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                    }
+                }
+            }
+        }
+        let mut client = client
+            .ok_or_else(|| format!("Failed connecting to PostgreSQL after retries: {last_err}"))?;
+        client
+            .batch_execute(SCHEMA_POSTGRES_SQL)
+            .map_err(|e| format!("Failed initializing PostgreSQL schema: {e}"))?;
+        Ok(Self {
+            conn: Arc::new(Mutex::new(Connection::from_postgres(client))),
+        })
+    }
+
+    pub fn is_postgres(&self) -> bool {
+        self.lock().is_postgres()
+    }
+
+    fn init_conn(conn: rusqlite::Connection) -> Result<Self, String> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA foreign_keys = ON;
@@ -60,13 +188,13 @@ impl Database {
             .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
         Self::run_migrations(&conn, current)?;
         Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
+            conn: Arc::new(Mutex::new(Connection::from_sqlite(conn))),
         })
     }
 
     pub const CURRENT_SCHEMA_VERSION: i64 = 2;
 
-    fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
+    fn run_migrations(conn: &rusqlite::Connection, current: i64) -> Result<(), String> {
         if current < 1 {
             conn.execute_batch("BEGIN IMMEDIATE;")
                 .map_err(|e| format!("Failed starting migration transaction: {e}"))?;
@@ -101,7 +229,7 @@ impl Database {
         Ok(())
     }
 
-    fn migrate_installed_plugins_columns(conn: &Connection) -> Result<(), String> {
+    fn migrate_installed_plugins_columns(conn: &rusqlite::Connection) -> Result<(), String> {
         let mut stmt = conn
             .prepare("PRAGMA table_info(installed_plugins)")
             .map_err(|e| format!("Failed inspecting installed_plugins columns: {e}"))?;
@@ -326,7 +454,7 @@ mod tests {
 
     #[test]
     fn test_migration_upgrades_v0_to_v1() {
-        let conn = Connection::open_in_memory().unwrap();
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
         let db = Database::init_conn(conn).unwrap();
         let ver: i64 = db
             .lock()
@@ -337,7 +465,7 @@ mod tests {
 
     #[test]
     fn test_migration_refuses_future_schema_downgrade() {
-        let conn = Connection::open_in_memory().unwrap();
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA user_version = 99;").unwrap();
         let err = Database::init_conn(conn).err().unwrap_or_default();
         assert!(

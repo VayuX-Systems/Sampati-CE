@@ -1,6 +1,6 @@
 use std::sync::{Arc, RwLock};
 
-use rusqlite::{Connection, params};
+use crate::db::compat::{Connection, params};
 use serde_json::Value;
 use uuid::Uuid;
 

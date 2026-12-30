@@ -1,5 +1,5 @@
+use crate::db::compat::Connection;
 use axum::http::{HeaderMap, Method, StatusCode};
-use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::contracts::ControlDefinition;

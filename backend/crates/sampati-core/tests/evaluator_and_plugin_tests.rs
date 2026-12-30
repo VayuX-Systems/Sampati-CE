@@ -520,11 +520,11 @@ async fn test_node_subprocess_plugins_end_to_end() {
         let now = now_iso();
         conn.execute(
             "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at) VALUES ('org-1', 'Org', 'org', 'community', 'ce', ?1, ?1)",
-            [&now],
+            sampati_core::db::compat::params![&now],
         ).unwrap();
         conn.execute(
             "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at) VALUES ('ent-1', 'org-1', 'Entity IN', 'entity-in', 'Tech', 'IN', ?1, ?1)",
-            [&now],
+            sampati_core::db::compat::params![&now],
         ).unwrap();
         let sync = reconcile_compliance_plugins(&conn, &registry).unwrap();
         assert_eq!(sync.synced_controls, 4);
@@ -535,7 +535,7 @@ async fn test_node_subprocess_plugins_end_to_end() {
             conn.execute(
                 "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
                  VALUES (?1, 'org-1', 'ent-1', NULL, '1.0.0', 'unit.platform', ?2, ?3, ?4, 'complete', NULL, ?5, ?6, 'h', NULL, ?7, ?7)",
-                rusqlite::params![
+                sampati_core::db::compat::params![
                     uuid::Uuid::new_v4().to_string(),
                     &rec.evidence_type,
                     &rec.resource_id,
@@ -581,12 +581,12 @@ fn test_csv_formula_injection_neutralization() {
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
     let now = now_iso();
-    conn.execute("INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at) VALUES ('o1', 'O', 'o', 'community', 'ce', ?1, ?1)", [&now]).unwrap();
-    conn.execute("INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at) VALUES ('e1', 'o1', 'E', 'e', 'Tech', 'IN', ?1, ?1)", [&now]).unwrap();
+    conn.execute("INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at) VALUES ('o1', 'O', 'o', 'community', 'ce', ?1, ?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at) VALUES ('e1', 'o1', 'E', 'e', 'Tech', 'IN', ?1, ?1)", sampati_core::db::compat::params![&now]).unwrap();
     conn.execute(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
          VALUES ('f1', 'o1', 'e1', 'REF', '1.0', 'C1', '=HYPERLINK(\"http://evil\")', 'high', 'r1', 'fail', 'bad', 'fix', '[]', '{}', NULL, '+formula', ?1, ?1, ?1, ?1)",
-        [&now],
+        sampati_core::db::compat::params![&now],
     ).unwrap();
 
     let scope = TenantScope {
@@ -599,7 +599,7 @@ fn test_csv_formula_injection_neutralization() {
     assert_eq!(exp.row_count, 1);
 }
 
-fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope) {
+fn seed_export_fixture(conn: &sampati_core::db::compat::Connection) -> (TenantScope, TenantScope) {
     let now = Utc::now();
     let now_s = now.to_rfc3339();
     let past_s = (now - Duration::days(3)).to_rfc3339();
@@ -608,32 +608,32 @@ fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope
     conn.execute(
         "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at)
          VALUES ('o1', 'Acme India Pvt Ltd', 'acme-in', 'community', 'ce', ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at)
          VALUES ('e1', 'o1', 'Acme Bengaluru', 'acme-blr', 'FinTech', 'IN', ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at)
          VALUES ('o2', 'Other Tenant Ltd', 'other-co', 'community', 'ce', ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at)
          VALUES ('e2', 'o2', 'Other Entity', 'other-ent', 'SaaS', 'IN', ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
 
     conn.execute(
         "INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, updated_at)
          VALUES ('u1', 'o1', 'e1', 'priya@acme.in', 'Priya Nair', 'hash', 'admin', 1, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
 
@@ -683,7 +683,7 @@ fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope
         conn.execute(
             "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
              VALUES (?1, 'pack', ?4, ?2, ?3, ?5, 'desc', 'cat', ?6, '[]', 168, '{}', NULL, ?7, 'Fix it', 'admin', ?8, ?8)",
-            rusqlite::params![id, fw, ver, cid, title, sev, cites, &now_s],
+            sampati_core::db::compat::params![id, fw, ver, cid, title, sev, cites, &now_s],
         )
         .unwrap();
     }
@@ -692,13 +692,13 @@ fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope
     conn.execute(
         "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
          VALUES ('ev-col-1', 'o1', 'e1', NULL, '1.0.0', 'platform.aws', 'aws.iam_mfa', 'arn:aws:iam::1:user/a', 'user-a', 'complete', NULL, '{}', '{}', 'hash-col-1', NULL, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
          VALUES ('ev-other-tenant', 'o2', 'e2', NULL, '1.0.0', 'platform.aws', 'aws.iam_mfa', 'arn:aws:iam::2:user/b', 'user-b', 'complete', NULL, '{}', '{}', 'hash-secret-o2', NULL, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
 
@@ -706,13 +706,13 @@ fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope
     conn.execute(
         "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
          VALUES ('man-valid', 'o1', 'e1', 'DPDP-02', 'Security Policy 2026', 'docs/sec-2026.pdf', 'pdf', 'Approved', 'hash-man-valid', 'priya@acme.in', ?1, NULL, 'sec-2026.pdf', 'application/pdf', 1024, ?2)",
-        rusqlite::params![&future_s, &now_s],
+        sampati_core::db::compat::params![&future_s, &now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
          VALUES ('man-expired', 'o1', 'e1', 'DPDP-02', 'Old Policy 2024', 'docs/sec-2024.pdf', 'pdf', 'Expired', 'hash-man-expired', 'priya@acme.in', ?1, NULL, 'sec-2024.pdf', 'application/pdf', 512, ?2)",
-        rusqlite::params![&past_s, &now_s],
+        sampati_core::db::compat::params![&past_s, &now_s],
     )
     .unwrap();
 
@@ -724,25 +724,25 @@ fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope
     conn.execute(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
          VALUES ('f-dpdp-1', 'o1', 'e1', 'DPDP', '2023', 'DPDP-01', 'MFA enforced', 'high', 'arn:aws:iam::1:user/a', 'pass', 'All users have MFA', 'Keep MFA on', '[\"ev-col-1\",\"ev-missing\",\"ev-other-tenant\"]', '{}', 'u1', 'Verified', ?1, ?1, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
          VALUES ('f-dpdp-2', 'o1', 'e1', 'DPDP', '2023', 'DPDP-02', 'Policy attested', 'medium', 'org:e1', 'fail', 'Renewal overdue', 'Renew policy', '[\"manual:man-valid\",\"manual:man-expired\",\"ev-col-1\"]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
          VALUES ('f-iso-1', 'o1', 'e1', 'ISO27001', '2022', 'ISO-01', 'InfoSec policy', 'high', 'org:e1', 'pass', 'Policy valid', 'Maintain', '[]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
          VALUES ('f-o2-1', 'o2', 'e2', 'DPDP', '2023', 'DPDP-01', 'MFA enforced', 'high', 'arn:aws:iam::2:user/b', 'pass', 'Other tenant', 'None', '[\"ev-other-tenant\"]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
-        [&now_s],
+        sampati_core::db::compat::params![&now_s],
     )
     .unwrap();
 
@@ -956,7 +956,7 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
     let evil_cite = json!([{"source": "@EVIL_SOURCE", "clause": "Sec 1"}]).to_string();
     conn.execute(
         "UPDATE controls SET citations = ?1 WHERE control_id = 'DPDP-01'",
-        [&evil_cite],
+        sampati_core::db::compat::params![&evil_cite],
     )
     .unwrap();
 
@@ -1054,7 +1054,7 @@ fn test_pdf_generation_structure_multipage_wrapping_and_evidence() {
         conn.execute(
             "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
              VALUES (?1, 'pack', ?2, 'DPDP', '2023', ?3, 'desc', 'cat', 'medium', '[]', 168, '{}', NULL, '[{\"source\":\"DPDP Act 2023\",\"clause\":\"Sec 8\"}]', ?4, 'admin', ?5, ?5)",
-            rusqlite::params![format!("c-dpdp-{i}"), cid, format!("Safeguard control {i} with extended title text"), long_rem, &now_s],
+            sampati_core::db::compat::params![format!("c-dpdp-{i}"), cid, format!("Safeguard control {i} with extended title text"), long_rem, &now_s],
         )
         .unwrap();
     }

@@ -1,7 +1,7 @@
+use crate::db::compat::{OptionalExtension, params};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
-use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -39,7 +39,7 @@ pub struct FindingDetailOut {
 }
 
 fn load_finding_detail(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     scope: &TenantScope,
     finding_id: &str,
 ) -> Result<FindingDetailOut, ApiError> {

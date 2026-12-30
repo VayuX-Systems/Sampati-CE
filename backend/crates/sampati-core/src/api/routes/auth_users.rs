@@ -1,10 +1,10 @@
+use crate::db::compat::{OptionalExtension, params};
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use chrono::DateTime;
 use cookie::{Cookie, SameSite};
-use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -109,7 +109,7 @@ fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> Str
 }
 
 pub(crate) fn query_user_out(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     user_id: &str,
 ) -> Result<UserOut, ApiError> {
     conn.query_row(
@@ -136,7 +136,7 @@ pub(crate) fn query_user_out(
 }
 
 pub fn bootstrap_admin_in_db(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     org_name: &str,
     entity_name: &str,
     industry: &str,
@@ -174,7 +174,7 @@ pub fn bootstrap_admin_in_db(
 /// is not on an async executor.
 #[allow(clippy::too_many_arguments)]
 pub fn bootstrap_admin_in_db_with_hash(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     org_name: &str,
     entity_name: &str,
     industry: &str,

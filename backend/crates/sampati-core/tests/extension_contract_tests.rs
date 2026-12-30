@@ -4,13 +4,13 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header};
 use axum::routing::get;
-use rusqlite::Connection;
 use sampati_core::api::{AppState, build_router_with_extension_routes};
 use sampati_core::config::Settings;
 use sampati_core::core::audit::register_audit_observer;
 use sampati_core::core::extensions::{
     AppExtensionHooks, AuditEventNotification, AuditEventObserver,
 };
+use sampati_core::db::compat::Connection;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -60,7 +60,7 @@ impl AppExtensionHooks for TestEnterpriseHooks {
         let current: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM users WHERE org_id = ?1",
-                [org_id],
+                sampati_core::db::compat::params![org_id],
                 |r| r.get(0),
             )
             .unwrap_or(0);

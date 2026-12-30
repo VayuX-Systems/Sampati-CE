@@ -1601,7 +1601,7 @@ async fn test_pdf_csv_json_export_http_endpoints_and_checksums() {
         conn.execute(
             "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
              VALUES ('c-http-1', 'pack', 'DPDP-01', 'DPDP', '2023', 'Encryption enabled', 'desc', 'cat', 'high', '[]', 168, '{}', NULL, '[{\"source\":\"DPDP Act\",\"clause\":\"Sec 8(5)\"}]', 'Enable encryption', 'admin', ?1, ?1)",
-            [&now_s],
+            sampati_core::db::compat::params![&now_s],
         )
         .unwrap();
     }

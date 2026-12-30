@@ -148,7 +148,10 @@ async fn main() -> ExitCode {
                 }
             };
             let dir = plugins_dir.unwrap_or(settings.plugins_dir);
-            let db = match Database::open(&settings.database_path) {
+            let db = match Database::open_configured(
+                settings.database_url.as_deref(),
+                &settings.database_path,
+            ) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("Database error: {e}");
@@ -187,7 +190,10 @@ async fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let db = match Database::open(&settings.database_path) {
+            let db = match Database::open_configured(
+                settings.database_url.as_deref(),
+                &settings.database_path,
+            ) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("Database error: {e}");
@@ -225,7 +231,10 @@ async fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let db = match Database::open(&settings.database_path) {
+            let db = match Database::open_configured(
+                settings.database_url.as_deref(),
+                &settings.database_path,
+            ) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("Database error: {e}");

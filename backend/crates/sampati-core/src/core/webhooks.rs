@@ -1,10 +1,10 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use crate::db::compat::{OptionalExtension, params};
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use reqwest::{Client, Url, redirect::Policy};
-use rusqlite::{OptionalExtension, params};
 use sha2::Sha256;
 use uuid::Uuid;
 

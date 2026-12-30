@@ -1,10 +1,10 @@
+use crate::db::compat::{OptionalExtension, params};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{Duration, NaiveDate, Utc};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
-use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Sha256;

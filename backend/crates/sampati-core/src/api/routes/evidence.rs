@@ -1,9 +1,9 @@
+use crate::db::compat::{OptionalExtension, params};
 use axum::Json;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use chrono::{DateTime, Utc};
-use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -47,7 +47,7 @@ fn default_file_type() -> String {
     "pdf".to_string()
 }
 
-fn decode_evidence_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<EvidenceRow> {
+fn decode_evidence_row(r: &crate::db::compat::Row<'_>) -> crate::db::compat::Result<EvidenceRow> {
     let raw_str: String = r.get(11)?;
     let norm_str: String = r.get(12)?;
     Ok(EvidenceRow {
@@ -135,7 +135,9 @@ pub async fn get_evidence(
     Ok(Json(row))
 }
 
-fn decode_manual_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ManualEvidenceRow> {
+fn decode_manual_row(
+    r: &crate::db::compat::Row<'_>,
+) -> crate::db::compat::Result<ManualEvidenceRow> {
     Ok(ManualEvidenceRow {
         id: r.get(0)?,
         control_id: r.get(1)?,

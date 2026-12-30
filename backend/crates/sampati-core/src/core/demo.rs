@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+use crate::db::compat::params;
 use chrono::{DateTime, Duration, Utc};
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -736,7 +736,7 @@ fn random_password() -> String {
 }
 
 fn insert_demo_user(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     scope: &TenantScope,
     email: &str,
     full_name: &str,
@@ -763,7 +763,7 @@ fn insert_demo_user(
 }
 
 fn insert_evidence(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     scope: &TenantScope,
     planned: &PlannedEvidence,
     now: DateTime<Utc>,
@@ -815,7 +815,7 @@ fn insert_evidence(
 }
 
 fn insert_manual_upload(
-    conn: &rusqlite::Connection,
+    conn: &crate::db::compat::Connection,
     scope: &TenantScope,
     planned: &PlannedManualUpload,
     now: DateTime<Utc>,

@@ -105,7 +105,7 @@ pub fn run_all_evals(evals_dir: &Path, plugins_dir: Option<&Path>) -> Result<Eva
             conn.execute(
                 "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
                  VALUES (?1, 'eval.benchmark', ?2, 'EVAL-BASELINE', '1.0.0', ?3, ?4, ?5, ?6, '[]', 168, '{}', NULL, '[]', 'Remediate finding', 'admin', ?7, ?7)",
-                rusqlite::params![format!("eval:{cid}"), cid, title, desc, cat, sev, &now],
+                crate::db::compat::params![format!("eval:{cid}"), cid, title, desc, cat, sev, &now],
             )
             .map_err(|e| format!("Failed seeding eval control '{cid}': {e}"))?;
         }

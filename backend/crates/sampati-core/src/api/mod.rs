@@ -59,16 +59,42 @@ impl AppState {
         Self::initialize_with_components(settings, executor, None, extensions)
     }
 
+    /// Initialize on an already-open database. Enterprise Edition uses
+    /// this so the core and the Enterprise extensions share exactly one
+    /// database (PostgreSQL in deployments) instead of each opening
+    /// their own from settings.
+    pub fn initialize_with_database(
+        settings: Settings,
+        db: Database,
+        executor: Option<Arc<dyn PluginExecutor>>,
+        extensions: Arc<dyn AppExtensionHooks>,
+    ) -> Result<Self, String> {
+        Self::initialize_with_components_inner(settings, Some(db), executor, None, extensions)
+    }
+
     pub fn initialize_with_components(
         settings: Settings,
         executor: Option<Arc<dyn PluginExecutor>>,
         custom_storage: Option<Arc<dyn StorageBackend>>,
         extensions: Arc<dyn AppExtensionHooks>,
     ) -> Result<Self, String> {
-        let db = if settings.database_path.as_os_str() == ":memory:" {
-            Database::open_in_memory()?
-        } else {
-            Database::open(&settings.database_path)?
+        Self::initialize_with_components_inner(settings, None, executor, custom_storage, extensions)
+    }
+
+    fn initialize_with_components_inner(
+        settings: Settings,
+        db: Option<Database>,
+        executor: Option<Arc<dyn PluginExecutor>>,
+        custom_storage: Option<Arc<dyn StorageBackend>>,
+        extensions: Arc<dyn AppExtensionHooks>,
+    ) -> Result<Self, String> {
+        let db = match db {
+            Some(db) => db,
+            None if settings.database_path.as_os_str() == ":memory:" => Database::open_in_memory()?,
+            None => Database::open_configured(
+                settings.database_url.as_deref(),
+                &settings.database_path,
+            )?,
         };
         let keyring = KeyRing::from_entries(&settings.encryption_keys)?;
         let storage: Arc<dyn StorageBackend> = match custom_storage {

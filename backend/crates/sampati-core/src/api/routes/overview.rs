@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
+use crate::db::compat::{OptionalExtension, params};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use chrono::{Duration, NaiveDate, Utc};
-use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -268,7 +268,7 @@ pub async fn posture_history(
     Ok(Json(history))
 }
 
-fn decode_control_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ControlRow> {
+fn decode_control_row(r: &crate::db::compat::Row<'_>) -> crate::db::compat::Result<ControlRow> {
     let req_str: String = r.get(9)?;
     let rule_str: String = r.get(11)?;
     let manual_str: Option<String> = r.get(12)?;

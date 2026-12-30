@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rusqlite::Connection;
+use crate::db::compat::Connection;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

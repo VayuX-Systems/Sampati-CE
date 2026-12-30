@@ -66,8 +66,8 @@ async fn machine_key_is_scoped_and_revocable_over_http() {
             .query_row("SELECT id FROM organizations LIMIT 1", [], |r| r.get(0))
             .unwrap();
         let now = sampati_core::db::now_iso();
-        conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('other',?1,'Other','other',?2,?2)", rusqlite::params![&org,&now]).unwrap();
-        conn.execute("INSERT INTO findings (id,org_id,entity_id,framework,framework_version,control_id,control_title,severity,resource_id,reason,remediation,first_seen,last_seen,created_at,updated_at) VALUES ('other-finding',?1,'other','FW','1','C','Control','high','r','reason','fix',?2,?2,?2,?2)", rusqlite::params![&org,&now]).unwrap();
+        conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('other',?1,'Other','other',?2,?2)", sampati_core::db::compat::params![&org,&now]).unwrap();
+        conn.execute("INSERT INTO findings (id,org_id,entity_id,framework,framework_version,control_id,control_title,severity,resource_id,reason,remediation,first_seen,last_seen,created_at,updated_at) VALUES ('other-finding',?1,'other','FW','1','C','Control','high','r','reason','fix',?2,?2,?2,?2)", sampati_core::db::compat::params![&org,&now]).unwrap();
     }
 
     let findings = router
@@ -143,7 +143,7 @@ async fn machine_key_is_scoped_and_revocable_over_http() {
         let conn = state.db.lock();
         conn.execute(
             "UPDATE api_keys SET expires_at = '2000-01-01T00:00:00+00:00' WHERE id = ?1",
-            rusqlite::params![id],
+            sampati_core::db::compat::params![id],
         )
         .unwrap();
     }
@@ -163,7 +163,7 @@ async fn machine_key_is_scoped_and_revocable_over_http() {
         let conn = state.db.lock();
         conn.execute(
             "UPDATE api_keys SET expires_at = NULL WHERE id = ?1",
-            rusqlite::params![id],
+            sampati_core::db::compat::params![id],
         )
         .unwrap();
     }
@@ -203,7 +203,7 @@ fn migration_from_existing_v1_preserves_data() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("existing.db");
     {
-        let conn = rusqlite::Connection::open(&path).unwrap();
+        let conn = sampati_core::db::compat::Connection::open(&path).unwrap();
         conn.execute_batch(include_str!("../src/db/schema.sql"))
             .unwrap();
         conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('old','Old','old','t','t')", []).unwrap();
@@ -229,16 +229,16 @@ fn migration_from_existing_v1_preserves_data() {
 
 #[test]
 fn event_and_delivery_roll_back_with_domain_write() {
-    use rusqlite::params;
+    use sampati_core::db::compat::params;
     let db = sampati_core::db::Database::open_in_memory().unwrap();
     let conn = db.lock();
     let now = sampati_core::db::now_iso();
-    conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('o','Org','o',?1,?1)", params![&now]).unwrap();
-    conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('e','o','Entity','e',?1,?1)", params![&now]).unwrap();
-    conn.execute("INSERT INTO encrypted_secrets (id,org_id,entity_id,key_version,ciphertext,rotated_at,created_at,updated_at) VALUES ('s','o','e','v1','encrypted',?1,?1,?1)", params![&now]).unwrap();
-    conn.execute("INSERT INTO webhook_subscriptions (id,org_id,entity_id,destination_url,secret_id,events_json,created_at) VALUES ('w','o','e','https://example.test/hook','s','[\"evidence.collected\",\"finding.created\"]',?1)", params![&now]).unwrap();
+    conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('o','Org','o',?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('e','o','Entity','e',?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO encrypted_secrets (id,org_id,entity_id,key_version,ciphertext,rotated_at,created_at,updated_at) VALUES ('s','o','e','v1','encrypted',?1,?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO webhook_subscriptions (id,org_id,entity_id,destination_url,secret_id,events_json,created_at) VALUES ('w','o','e','https://example.test/hook','s','[\"evidence.collected\",\"finding.created\"]',?1)", sampati_core::db::compat::params![&now]).unwrap();
     conn.execute_batch("BEGIN IMMEDIATE").unwrap();
-    conn.execute("INSERT INTO evidence (id,org_id,entity_id,source_plugin_id,evidence_type,resource_id,resource_name,content_hash,collected_at,created_at) VALUES ('ev','o','e','p','kind','resource','Resource','hash',?1,?1)", params![&now]).unwrap();
+    conn.execute("INSERT INTO evidence (id,org_id,entity_id,source_plugin_id,evidence_type,resource_id,resource_name,content_hash,collected_at,created_at) VALUES ('ev','o','e','p','kind','resource','Resource','hash',?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
     let queued: i64 = conn
         .query_row("SELECT count(*) FROM webhook_deliveries", [], |r| r.get(0))
         .unwrap();
@@ -259,9 +259,9 @@ fn finding_creation_and_posture_count_changes_are_distinct_events() {
     let db = sampati_core::db::Database::open_in_memory().unwrap();
     let conn = db.lock();
     let now = sampati_core::db::now_iso();
-    conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('o','Org','o',?1,?1)", rusqlite::params![&now]).unwrap();
-    conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('e','o','Entity','e',?1,?1)", rusqlite::params![&now]).unwrap();
-    conn.execute("INSERT INTO findings (id,org_id,entity_id,framework,framework_version,control_id,control_title,severity,resource_id,reason,remediation,first_seen,last_seen,created_at,updated_at) VALUES ('f','o','e','FW','1','C','Control','high','r','reason','fix',?1,?1,?1,?1)", rusqlite::params![&now]).unwrap();
+    conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('o','Org','o',?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('e','o','Entity','e',?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO findings (id,org_id,entity_id,framework,framework_version,control_id,control_title,severity,resource_id,reason,remediation,first_seen,last_seen,created_at,updated_at) VALUES ('f','o','e','FW','1','C','Control','high','r','reason','fix',?1,?1,?1,?1)", sampati_core::db::compat::params![&now]).unwrap();
     conn.execute("UPDATE findings SET status = 'pass' WHERE id = 'f'", [])
         .unwrap();
     let creations: i64 = conn
@@ -272,8 +272,8 @@ fn finding_creation_and_posture_count_changes_are_distinct_events() {
         )
         .unwrap();
     assert_eq!(creations, 1);
-    conn.execute("INSERT INTO posture_snapshots (id,org_id,entity_id,snapshot_date,framework,framework_version,control_count,pass_count,unknown_count,posture_score,recorded_at) VALUES ('p1','o','e','2026-12-29','FW','1',1000,499,501,49.9,?1)", rusqlite::params![&now]).unwrap();
-    conn.execute("INSERT INTO posture_snapshots (id,org_id,entity_id,snapshot_date,framework,framework_version,control_count,pass_count,unknown_count,posture_score,recorded_at) VALUES ('p2','o','e','2026-12-30','FW','1',1000,499,501,49.9,?1)", rusqlite::params![&now]).unwrap();
+    conn.execute("INSERT INTO posture_snapshots (id,org_id,entity_id,snapshot_date,framework,framework_version,control_count,pass_count,unknown_count,posture_score,recorded_at) VALUES ('p1','o','e','2026-12-29','FW','1',1000,499,501,49.9,?1)", sampati_core::db::compat::params![&now]).unwrap();
+    conn.execute("INSERT INTO posture_snapshots (id,org_id,entity_id,snapshot_date,framework,framework_version,control_count,pass_count,unknown_count,posture_score,recorded_at) VALUES ('p2','o','e','2026-12-30','FW','1',1000,499,501,49.9,?1)", sampati_core::db::compat::params![&now]).unwrap();
     let unchanged: i64 = conn
         .query_row(
             "SELECT count(*) FROM webhook_events WHERE event_type = 'posture.changed'",
@@ -356,7 +356,7 @@ async fn router_domain_event_reaches_independently_verifying_receiver() {
             })
             .unwrap();
         let now = sampati_core::db::now_iso();
-        conn.execute("INSERT INTO evidence (id,org_id,entity_id,source_plugin_id,evidence_type,resource_id,resource_name,content_hash,collected_at,created_at) VALUES ('observed',?1,?2,'test','kind','r','Resource','hash',?3,?3)", rusqlite::params![org,entity,now]).unwrap();
+        conn.execute("INSERT INTO evidence (id,org_id,entity_id,source_plugin_id,evidence_type,resource_id,resource_name,content_hash,collected_at,created_at) VALUES ('observed',?1,?2,'test','kind','r','Resource','hash',?3,?3)", sampati_core::db::compat::params![org,entity,now]).unwrap();
     }
     let worker =
         sampati_core::core::webhooks::spawn_worker(state.db.clone(), state.keyring.clone());
