@@ -1,6 +1,6 @@
 # Sampati logo and brand identity
 
-Status: **final — the Monolith** (issue #45). A solid ink block with an
+Status: **final — the Monolith** (issue #45). A solid block (ink on light, paper on dark) with an
 architectural S cut into it and one seal-vermilion block at the terminal:
 the point where the record closes and is verified. Wired as the dashboard
 favicon (`frontend/src/app/icon.svg`), the README header lockup, and the
@@ -10,7 +10,8 @@ only for history.
 ## Assets
 
 - `logo.svg` — primary icon (full-bleed ink block)
-- `logo-lockup-light.svg` / `logo-lockup-dark.svg` — icon + wordmark
+- `logo-lockup-light.svg` — ink block + wordmark + "COMPLIANCE, PROVEN" tagline, for light backgrounds
+- `logo-lockup-dark.svg` — paper (white) block with ink S + wordmark + tagline, for dark backgrounds; the README switches between the two with `prefers-color-scheme`
 - Wordmark: sentence case "Sampati", tight tracking, never all-caps.
   The lockup wordmark is live text; outlined lettering is still to do
   before print/trademark filing.
