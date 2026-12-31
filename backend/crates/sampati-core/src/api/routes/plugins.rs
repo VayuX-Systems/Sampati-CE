@@ -15,7 +15,9 @@ use crate::api::error::ApiError;
 use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
 use crate::core::crypto::store_encrypted_secret;
-use crate::core::marketplace::{fetch_marketplace_index, install_from_marketplace};
+use crate::core::marketplace::{
+    fetch_marketplace_index, install_from_marketplace, sync_revoked_versions,
+};
 use crate::core::pipeline::{
     collect_for_instance, load_plugin_instance_row, test_instance_connection,
 };
@@ -158,6 +160,13 @@ pub async fn marketplace_index(
         &state.settings.env,
     )
     .await;
+    // Persist revocations from every successful registry fetch so installed
+    // revoked versions stop collecting. A failed fetch keeps the last known
+    // revocations (fail closed).
+    if res.fetch_error.is_none() {
+        let conn = state.db.lock();
+        sync_revoked_versions(&conn, &res.plugins).map_err(ApiError::internal)?;
+    }
     Ok(Json(serde_json::to_value(&res).map_err(|e| {
         ApiError::internal(format!("Failed serializing marketplace index: {e}"))
     })?))

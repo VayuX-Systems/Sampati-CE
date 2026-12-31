@@ -322,6 +322,17 @@ CREATE TABLE IF NOT EXISTS installed_plugins (
     verified_at TEXT
 );
 
+-- Marketplace versions revoked in the registry. Synced on every successful
+-- registry fetch and checked before collection, so an already-installed
+-- revoked version stops running, not just stops installing.
+CREATE TABLE IF NOT EXISTS revoked_plugin_versions (
+    plugin_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    notes TEXT,
+    synced_at TEXT NOT NULL,
+    PRIMARY KEY (plugin_id, version)
+);
+
 -- Common control layer: real controls defined once, framework requirements
 -- mapped to them. Additive only; framework rows in `controls`/`findings`
 -- remain the audit truth and keep their shape. Definitions and mappings are

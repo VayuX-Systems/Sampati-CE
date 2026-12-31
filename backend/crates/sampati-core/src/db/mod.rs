@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 5;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 6;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -129,6 +129,12 @@ impl Database {
             // already ran above; this step only records the version.
             conn.execute_batch("PRAGMA user_version = 5;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 5: {e}"))?;
+        }
+        if current < 6 {
+            // revoked_plugin_versions ships in schema.sql as CREATE TABLE IF
+            // NOT EXISTS, which already ran above; record the version only.
+            conn.execute_batch("PRAGMA user_version = 6;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))?;
         }
         Ok(())
     }

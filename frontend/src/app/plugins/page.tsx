@@ -1138,6 +1138,11 @@ function PluginsPageInner() {
             {t("plugins.communityNoticeBody")}
           </div>
 
+          <div className="mt-3 rounded-xl border border-success-line bg-success-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
+            <strong className="text-primary">{t("plugins.verifiedMeaningTitle")}</strong>{" "}
+            {t("plugins.verifiedMeaningBody")}
+          </div>
+
           {marketplace?.enabled === false ? (
             <div className="mt-4 rounded-xl border border-line bg-surface-muted px-4 py-3 text-xs text-muted">
               {t("plugins.marketplaceDisabledNote")} <strong>{t("plugins.installPlugin")}</strong>.
@@ -1292,6 +1297,22 @@ function PluginsPageInner() {
                         </div>
                       </div>
                     )}
+                    {isReviewed && verEntry?.verification.reviewed_by && verEntry.verification.reviewed_at && (
+                      <p className="mt-2 text-[11px] font-medium text-success-strong">
+                        {t("plugins.reviewedByLine")
+                          .replace("{reviewer}", () => String(verEntry.verification.reviewed_by))
+                          .replace("{reviewedAt}", () => String(verEntry.verification.reviewed_at))
+                          .replace("{version}", () => String(verEntry.version))}
+                      </p>
+                    )}
+                    {installed &&
+                      item.versions.some(
+                        (v) => v.version === installed.version && v.verification.status === "revoked"
+                      ) && (
+                        <p className="mt-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[11px] font-medium text-danger-strong">
+                          {t("plugins.revokedInstalledNote")}
+                        </p>
+                      )}
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-3">
                         <button
