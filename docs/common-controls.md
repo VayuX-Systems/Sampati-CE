@@ -22,8 +22,7 @@ history keep working exactly as before.
 ## What ships
 
 - `backend/crates/sampati-core/common-controls/definitions.yaml` — 211 common
-  control definitions (210 with at least one mapped CE requirement, plus
-  DAT-02 encryption in transit, which has no CE row mapped yet). Each has
+  control definitions, every one with at least one mapped CE requirement. Each has
   a stable id (`IAM-07`, `PRI-02`, …), category, evidence types, a test,
   manual-evidence guidance, owner hint and review interval.
 - `backend/crates/sampati-core/common-controls/mappings/<pack>.yaml` — row-level
@@ -78,7 +77,7 @@ against a single requirement keep working.
 ## Honest counts
 
 Reports must distinguish **unique controls** from **framework
-mappings**: 210 common controls carrying 985 mappings is not "985
+mappings**: 211 common controls carrying 985 mappings is not "985
 controls". The API returns both, plus coverage (mapped vs total
 requirements) overall and per framework, and the tests verify they
 reconcile.
@@ -158,3 +157,33 @@ rejected suggestion stays rejected.
 - [ ] Evidence type is something a plugin or manual upload can produce
 - [ ] Test rule uses only fields the evidence actually carries
 - [ ] CE/EE boundary respected (no EE-only capability implied)
+
+## Citations, licensing and tiers
+
+Sampati ships its own wording — common-control objectives, test procedures
+and evidence guidance written by VayuX — plus factual citation IDs pointing
+at framework clauses (for example `ISO/IEC 27001:2022 A.5.15`, `SOC 2 CC6.1`,
+`NIST SP 800-53 AC-2`). Verbatim text is included only for public-domain or
+verified open-licence sources (for example NIST publications); the code
+rejects verbatim text for proprietary frameworks. No paid OEM mapping feed
+is used.
+
+Two separate responsibilities, kept separate on purpose:
+
+- **Mapping accuracy** is Sampati's judgement: mappings are labelled draft
+  until independent expert review, with confidence and review status shown.
+  A mapping is not a certification and not legal advice.
+- **Verbatim regulatory text** is not provided for proprietary standards.
+  For ISO/IEC 27001, SOC 2 (AICPA), PCI DSS and similar publications, you
+  are responsible for holding a licensed copy and reading the cited clause
+  there. A citation ID is a pointer, not a substitute for the standard.
+
+Tier gating is by crosswalk breadth, not by withholding text: Community
+Edition exposes the crosswalk for the eight bundled frameworks (DPDP,
+CERT-In, ISO/IEC 27001, NIST CSF, CIS Controls, GDPR, Essential Eight,
+IT-SPDI); Enterprise Edition unlocks 60+ frameworks. Evidence, owners and
+tests are keyed to common controls, so upgrading CE to EE adds clauses and
+mappings only — already-passing common controls satisfy the newly unlocked
+equivalent/subset clauses with no evidence re-upload and no migration.
+Framework metadata (standard version, official source, licence class,
+review state) is available at `GET /v1/frameworks/metadata`.

@@ -34,9 +34,9 @@ const EIGHT_PACKS: [&str; 8] = [
 fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
     let controls = builtin_common_controls();
     validate(&controls).unwrap();
-    // 210 controls with at least one mapped CE requirement, plus DAT-02
-    // (encryption in transit) which ships as a definition with no CE row
-    // mapped yet so the legacy CC-05 alias resolves.
+    // Every shipped definition carries at least one mapped CE requirement
+    // after round 2, including DAT-02 (encryption in transit), which the
+    // legacy CC-05 alias resolves to.
     assert_eq!(controls.len(), 211);
     let counts = counts(&controls);
     assert_eq!(counts.unique_controls, 211);
@@ -74,8 +74,8 @@ fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
     assert_eq!(by_type["superset"], 789);
     assert_eq!(by_type["related"], 78);
 
-    let dat02 = controls.iter().find(|c| c.id == "DAT-02").unwrap();
-    assert!(dat02.mappings.is_empty());
+    // Round 2 mapped rows onto every shipped definition, DAT-02 included.
+    assert!(controls.iter().all(|c| !c.mappings.is_empty()));
 }
 
 #[test]
@@ -542,7 +542,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
     assert_eq!(list["coverage"]["mappings"], 985);
     assert_eq!(list["coverage"]["mapped_controls"], 985);
     assert_eq!(list["coverage"]["total_controls"], 986);
-    assert_eq!(list["posture"]["total"], 125);
+    assert_eq!(list["posture"]["total"], 211);
     let pri02 = list["common_controls"]
         .as_array()
         .unwrap()
@@ -551,10 +551,10 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(pri02["definition_status"], "draft");
     assert_eq!(pri02["status"], "unknown");
-    assert_eq!(pri02["mapped_control_count"], 5);
-    assert_eq!(pri02["covers_count"], 5);
+    assert_eq!(pri02["mapped_control_count"], 10);
+    assert_eq!(pri02["covers_count"], 10);
     assert_eq!(pri02["review_status"], "draft");
-    assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 5);
+    assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 10);
 
     let detail = app
         .clone()
@@ -569,7 +569,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(detail.status(), StatusCode::OK);
     let detail = body_json(detail).await;
-    assert_eq!(detail["mapped_controls"].as_array().unwrap().len(), 5);
+    assert_eq!(detail["mapped_controls"].as_array().unwrap().len(), 10);
     assert!(
         detail["mapped_controls"]
             .as_array()
@@ -614,7 +614,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .find(|f| f["framework"] == "DPDP")
         .unwrap();
     assert_eq!(dpdp["total_controls"], 78);
-    assert_eq!(dpdp["mapped_controls"], 55);
+    assert_eq!(dpdp["mapped_controls"], 78);
 
     // One upload against the common control, through the public API.
     let created = app
@@ -674,7 +674,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(overview.status(), StatusCode::OK);
     let overview = body_json(overview).await;
-    assert_eq!(overview["common_control_posture"]["total"], 125);
+    assert_eq!(overview["common_control_posture"]["total"], 211);
     assert_eq!(overview["common_control_posture"]["pass_count"], 1);
     assert_eq!(overview["common_control_posture"]["mapped_controls"], 985);
 }
