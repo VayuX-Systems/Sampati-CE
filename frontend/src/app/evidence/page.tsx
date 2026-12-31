@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
-import { CheckCircle2, ChevronDown, Download, FileCheck2, Upload } from "lucide-react";
+import { CheckCircle2, ChevronDown, Download, FileCheck2, Search, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CopyChip } from "@/components/CopyChip";
+import { PaginationControls } from "@/components/PaginationControls";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { t } from "@/i18n";
 import { api, downloadWithAuth } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -31,8 +33,16 @@ export default function EvidencePage() {
     tabRefs.current[next]?.focus();
   };
   const [collected, setCollected] = useState<EvidenceRecord[]>([]);
+  const [collectedTotal, setCollectedTotal] = useState(0);
+  const [collectedPage, setCollectedPage] = useState(1);
   const [manual, setManual] = useState<ManualEvidence[]>([]);
+  const [manualTotal, setManualTotal] = useState(0);
+  const [manualPage, setManualPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [controls, setControls] = useState<Control[]>([]);
+  const [controlSearch, setControlSearch] = useState("");
   const [controlId, setControlId] = useState("");
   const [title, setTitle] = useState("");
   const [docRef, setDocRef] = useState("");
@@ -43,26 +53,73 @@ export default function EvidencePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
-      const [c, m, ctrls] = await Promise.all([
-        api.listEvidence(),
-        api.listManualEvidence(),
-        api.listControls(),
+      const collectedParams = new URLSearchParams({
+        limit: String(pageSize),
+        offset: String(pageOffset(collectedPage, pageSize)),
+      });
+      const manualParams = new URLSearchParams({
+        limit: String(pageSize),
+        offset: String(pageOffset(manualPage, pageSize)),
+      });
+      if (appliedSearch) {
+        collectedParams.set("search", appliedSearch);
+        manualParams.set("search", appliedSearch);
+      }
+      const [c, m] = await Promise.all([
+        api.listEvidence(collectedParams),
+        api.listManualEvidence(manualParams),
       ]);
-      setCollected(c);
-      setManual(m);
-      setControls(ctrls);
-      const defaultCtrl = ctrls.find((x) => x.manual_evidence !== null) || ctrls[0];
-      if (defaultCtrl && !controlId) setControlId(defaultCtrl.control_id);
+      setCollected(c.items);
+      setCollectedTotal(c.total);
+      setManual(m.items);
+      setManualTotal(m.total);
+      const clampedCollected = clampPage(collectedPage, pageSize, c.total);
+      if (clampedCollected !== collectedPage) setCollectedPage(clampedCollected);
+      const clampedManual = clampPage(manualPage, pageSize, m.total);
+      if (clampedManual !== manualPage) setManualPage(clampedManual);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("evidence.loadFailed"));
     }
-  };
+  }, [appliedSearch, collectedPage, manualPage, pageSize]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
+
+  // Debounce evidence search; it runs server-side before paging, so
+  // older matching evidence stays reachable.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search.trim());
+      setCollectedPage(1);
+      setManualPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // The manual-evidence control picker searches server-side instead of
+  // downloading every control into a dropdown.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ limit: "50", offset: "0" });
+      if (controlSearch.trim()) params.set("search", controlSearch.trim());
+      api
+        .listControls(params)
+        .then((result) => {
+          setControls(result.items);
+          setControlId((current) => {
+            if (current && result.items.some((x) => x.control_id === current)) return current;
+            const preferred =
+              result.items.find((x) => x.manual_evidence !== null) || result.items[0];
+            return preferred ? preferred.control_id : current;
+          });
+        })
+        .catch(() => setControls([]));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [controlSearch]);
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,10 +222,29 @@ export default function EvidencePage() {
             }`}
           >
             {key === "collected"
-              ? `${t("evidence.collectedTab")} (${collected.length})`
-              : `${t("evidence.manualTab")} (${manual.length})`}
+              ? `${t("evidence.collectedTab")} (${collectedTotal})`
+              : `${t("evidence.manualTab")} (${manualTotal})`}
           </button>
         ))}
+      </div>
+
+      <div className="relative mt-4 max-w-md">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={
+            tab === "collected"
+              ? t("evidence.searchPlaceholder")
+              : t("evidence.manualSearchPlaceholder")
+          }
+          aria-label={t("evidence.searchLabel")}
+          className="w-full rounded-xl border border-line-strong bg-card py-2 pl-9 pr-3 text-sm transition focus:border-navy-500"
+        />
       </div>
 
       {message && (
@@ -269,6 +345,17 @@ export default function EvidencePage() {
               );
             })
           )}
+          <PaginationControls
+            page={collectedPage}
+            pageSize={pageSize}
+            total={collectedTotal}
+            onPageChange={setCollectedPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCollectedPage(1);
+              setManualPage(1);
+            }}
+          />
         </div>
       ) : (
         <div
@@ -287,6 +374,14 @@ export default function EvidencePage() {
                 <label htmlFor="manual-ctrl" className="block text-xs font-bold text-primary">
                   {t("findings.control")}
                 </label>
+                <input
+                  type="search"
+                  value={controlSearch}
+                  onChange={(e) => setControlSearch(e.target.value)}
+                  placeholder={t("controls.controlSearchPlaceholder")}
+                  aria-label={t("controls.controlSearchLabel")}
+                  className="mb-2 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
+                />
                 <select
                   id="manual-ctrl"
                   value={controlId}
@@ -422,6 +517,17 @@ export default function EvidencePage() {
                 </div>
               ))
             )}
+            <PaginationControls
+              page={manualPage}
+              pageSize={pageSize}
+              total={manualTotal}
+              onPageChange={setManualPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCollectedPage(1);
+                setManualPage(1);
+              }}
+            />
           </div>
         </div>
       )}

@@ -668,6 +668,54 @@
         ],
         "type": "object"
       },
+      "ControlsSummary": {
+        "properties": {
+          "controls_on_shared_requirements": {
+            "type": "integer"
+          },
+          "distinct_frameworks": {
+            "type": "integer"
+          },
+          "distinct_requirements": {
+            "type": "integer"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkCount"
+            },
+            "type": "array"
+          },
+          "requirement_coverage": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementCoverage"
+            },
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementCoverage"
+            },
+            "type": "array"
+          },
+          "shared_requirements": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "frameworks",
+          "requirements",
+          "requirement_coverage",
+          "distinct_frameworks",
+          "distinct_requirements",
+          "shared_requirements",
+          "controls_on_shared_requirements"
+        ],
+        "type": "object"
+      },
       "CreatedApiKey": {
         "allOf": [
           {
@@ -1166,6 +1214,21 @@
           "automated_controls",
           "steps",
           "enterprise_note"
+        ],
+        "type": "object"
+      },
+      "FrameworkCount": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "framework",
+          "count"
         ],
         "type": "object"
       },
@@ -2261,6 +2324,28 @@
         ],
         "type": "object"
       },
+      "RequirementCoverage": {
+        "properties": {
+          "control_count": {
+            "type": "integer"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkCount"
+            },
+            "type": "array"
+          },
+          "requirement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement",
+          "control_count",
+          "frameworks"
+        ],
+        "type": "object"
+      },
       "User": {
         "properties": {
           "created_at": {
@@ -2944,6 +3029,98 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Evidence requirement; empty selects controls with none",
+            "in": "query",
+            "name": "requirement",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, default 50, clamped to 1..100",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Alias for limit",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number (alternative to offset)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2958,10 +3135,95 @@
                 }
               }
             },
-            "description": "Controls"
+            "description": "One page of controls; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).",
+            "headers": {
+              "X-Limit": {
+                "description": "Page size used",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Rows skipped",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Rows matching the filters across the whole dataset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Pages": {
+                "description": "Pages at this page size",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
-        "summary": "List compliance controls"
+        "summary": "List compliance controls (one page; filters and search apply across the whole catalogue before paging)"
+      }
+    },
+    "/v1/controls/summary": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "requirement",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlsSummary"
+                }
+              }
+            },
+            "description": "Controls summary"
+          }
+        },
+        "summary": "Controls aggregates (totals, framework counts, evidence-requirement coverage) for the same filters as GET /v1/controls"
       }
     },
     "/v1/controls/{control_id}": {
@@ -3119,6 +3381,99 @@
     },
     "/v1/evidence": {
       "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "evidence_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection_status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, default 50, clamped to 1..500",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Alias for limit",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number (alternative to offset)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3131,14 +3486,125 @@
                 }
               }
             },
-            "description": "Evidence"
+            "description": "One page of evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).",
+            "headers": {
+              "X-Limit": {
+                "description": "Page size used",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Rows skipped",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Rows matching the filters across the whole dataset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Pages": {
+                "description": "Pages at this page size",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
-        "summary": "List immutable evidence records"
+        "summary": "List immutable evidence records (one page; filtering happens before the limit, older evidence is reachable via offset/page)"
       }
     },
     "/v1/evidence/manual": {
       "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "control_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "common_control_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, default 50, clamped to 1..500",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Alias for limit",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number (alternative to offset)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3151,10 +3617,36 @@
                 }
               }
             },
-            "description": "Manual evidence"
+            "description": "One page of manual evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).",
+            "headers": {
+              "X-Limit": {
+                "description": "Page size used",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Rows skipped",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Rows matching the filters across the whole dataset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Pages": {
+                "description": "Pages at this page size",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
-        "summary": "List manual evidence attestations and uploads"
+        "summary": "List manual evidence attestations and uploads (one page)"
       },
       "post": {
         "responses": {
@@ -3293,6 +3785,107 @@
     },
     "/v1/findings": {
       "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_user_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, default 50, clamped to 1..100",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Alias for limit",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number (alternative to offset)",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3305,10 +3898,39 @@
                 }
               }
             },
-            "description": "Findings"
+            "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).",
+            "headers": {
+              "X-Limit": {
+                "description": "Page size used",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Rows skipped",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Rows matching the filters across the whole dataset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Total-Pages": {
+                "description": "Pages at this page size",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sort, order or page"
           }
         },
-        "summary": "List filtered compliance findings"
+        "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)"
       }
     },
     "/v1/findings/evaluate": {

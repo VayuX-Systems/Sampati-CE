@@ -126,9 +126,16 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/controls": {
             "get": {
-                "summary": "List compliance controls",
-                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
-                "responses": { "200": { "description": "Controls", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+                "summary": "List compliance controls (one page; filters and search apply across the whole catalogue before paging)",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Evidence requirement; empty selects controls with none"}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of controls; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+            }
+        },
+        "/v1/controls/summary": {
+            "get": {
+                "summary": "Controls aggregates (totals, framework counts, evidence-requirement coverage) for the same filters as GET /v1/controls",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}],
+                "responses": { "200": { "description": "Controls summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlsSummary" } } } } }
             }
         },
         "/v1/controls/{control_id}": {
@@ -303,8 +310,9 @@ fn paths_evidence_findings_ai() -> Value {
     json!({
         "/v1/evidence": {
             "get": {
-                "summary": "List immutable evidence records",
-                "responses": { "200": { "description": "Evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
+                "summary": "List immutable evidence records (one page; filtering happens before the limit, older evidence is reachable via offset/page)",
+                "parameters": [{"name": "evidence_type", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "resource_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "collection_status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
             }
         },
         "/v1/evidence/{id}": {
@@ -316,8 +324,9 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/evidence/manual": {
             "get": {
-                "summary": "List manual evidence attestations and uploads",
-                "responses": { "200": { "description": "Manual evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
+                "summary": "List manual evidence attestations and uploads (one page)",
+                "parameters": [{"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "common_control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of manual evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
             },
             "post": {
                 "summary": "Create manual attestation record (editor)",
@@ -339,8 +348,9 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/findings": {
             "get": {
-                "summary": "List filtered compliance findings",
-                "responses": { "200": { "description": "Findings", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } } }
+                "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)",
+                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } }, "400": { "description": "Invalid sort, order or page" } }
             }
         },
         "/v1/findings/evaluate": {
@@ -744,6 +754,34 @@ fn schemas_plugins_and_findings() -> Value {
                 "enabled": { "type": "boolean" },
                 "created_at": { "type": "string" },
                 "updated_at": { "type": "string" }
+            }
+        },
+        "ControlsSummary": {
+            "type": "object",
+            "required": ["total", "frameworks", "requirements", "requirement_coverage", "distinct_frameworks", "distinct_requirements", "shared_requirements", "controls_on_shared_requirements"],
+            "properties": {
+                "total": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } },
+                "requirements": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "requirement_coverage": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "distinct_frameworks": { "type": "integer" },
+                "distinct_requirements": { "type": "integer" },
+                "shared_requirements": { "type": "integer" },
+                "controls_on_shared_requirements": { "type": "integer" }
+            }
+        },
+        "FrameworkCount": {
+            "type": "object",
+            "required": ["framework", "count"],
+            "properties": { "framework": { "type": "string" }, "count": { "type": "integer" } }
+        },
+        "RequirementCoverage": {
+            "type": "object",
+            "required": ["requirement", "control_count", "frameworks"],
+            "properties": {
+                "requirement": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } }
             }
         },
         "Control": {

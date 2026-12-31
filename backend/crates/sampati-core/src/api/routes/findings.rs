@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
+use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::core::audit::append_audit_event;
-use crate::core::exporters::query_findings;
 use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::security::Role;
 use crate::db::{EvidenceRow, FindingHistoryRow, FindingRow, TenantScope, now_iso, parse_dt};
@@ -21,6 +21,56 @@ pub struct FindingsQuery {
     pub framework: Option<String>,
     pub owner_user_id: Option<String>,
     pub search: Option<String>,
+    /// Page size (default 50, max 100). `per_page` is an alias.
+    pub limit: Option<i64>,
+    pub per_page: Option<i64>,
+    /// Rows to skip; or use 1-based `page` with `per_page`/`limit`.
+    pub offset: Option<i64>,
+    pub page: Option<i64>,
+    /// severity (default) | last_seen | first_seen | control_id | status | framework
+    pub sort: Option<String>,
+    /// asc | desc (default depends on sort: severity asc = critical first,
+    /// timestamps desc = newest first)
+    pub order: Option<String>,
+}
+
+fn findings_order_by(sort: Option<&str>, order: Option<&str>) -> Result<String, ApiError> {
+    let sort = sort
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("severity");
+    let default_desc = matches!(sort, "last_seen" | "first_seen");
+    let desc = match order.map(str::trim).filter(|v| !v.is_empty()) {
+        None => default_desc,
+        Some("desc") => true,
+        Some("asc") => false,
+        Some(other) => {
+            return Err(ApiError::bad_request(format!(
+                "order must be 'asc' or 'desc', got '{other}'"
+            )));
+        }
+    };
+    let dir = if desc { "DESC" } else { "ASC" };
+    // Whitelisted columns only; user input never reaches the SQL text.
+    let primary = match sort {
+        "severity" => format!(
+            "CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END {dir}"
+        ),
+        "last_seen" => format!("last_seen {dir}"),
+        "first_seen" => format!("first_seen {dir}"),
+        "control_id" => format!("control_id {dir}"),
+        "status" => format!("status {dir}"),
+        "framework" => format!("framework {dir}"),
+        other => {
+            return Err(ApiError::bad_request(format!(
+                "sort must be one of severity, last_seen, first_seen, control_id, status, framework; got '{other}'"
+            )));
+        }
+    };
+    // Stable tie-break so pages never overlap or skip rows between requests.
+    Ok(format!(
+        "{primary}, control_id ASC, resource_id ASC, id ASC"
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,33 +215,101 @@ pub async fn list_findings(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<FindingsQuery>,
-) -> Result<Json<Vec<FindingRow>>, ApiError> {
+) -> Result<(HeaderMap, Json<Vec<FindingRow>>), ApiError> {
     let user = authenticate(&state, &headers)?;
     let scope = user.scope();
+    let page = resolve_page(q.limit, q.offset, q.page, q.per_page, MAX_LIMIT)?;
+    let order_by = findings_order_by(q.sort.as_deref(), q.order.as_deref())?;
     let conn = state.db.lock();
-    let rows = query_findings(
-        &conn,
-        &scope,
-        q.status.as_deref(),
-        q.severity.as_deref(),
-        q.framework.as_deref(),
-        q.owner_user_id.as_deref(),
-        q.search.as_deref(),
-    )
-    .map_err(ApiError::internal)?;
     // Enterprise per-client frameworks: findings outside the active
-    // client's assigned frameworks are not shown for that client.
+    // client's assigned frameworks are not shown for that client. The
+    // restriction is part of the SQL filter so totals and pages agree.
     let assigned = state
         .extensions
         .entity_framework_filter(&conn, &scope.entity_id);
-    let rows = match assigned {
-        Some(allowed) => rows
-            .into_iter()
-            .filter(|f| allowed.iter().any(|a| a == &f.framework))
-            .collect(),
-        None => rows,
-    };
-    Ok(Json(rows))
+
+    // Every filter is applied in SQL before LIMIT/OFFSET, so search and
+    // filters see the whole dataset, not just the first page.
+    let mut where_sql = String::from("org_id = ? AND entity_id = ?");
+    let mut args: Vec<rusqlite::types::Value> =
+        vec![scope.org_id.clone().into(), scope.entity_id.clone().into()];
+    for (column, value) in [
+        ("status", clean(&q.status)),
+        ("severity", clean(&q.severity)),
+        ("framework", clean(&q.framework)),
+        ("owner_user_id", clean(&q.owner_user_id)),
+    ] {
+        if let Some(v) = value {
+            where_sql.push_str(&format!(" AND {column} = ?"));
+            args.push(v.into());
+        }
+    }
+    if let Some(allowed) = &assigned {
+        if allowed.is_empty() {
+            where_sql.push_str(" AND 1 = 0");
+        } else {
+            let marks = vec!["?"; allowed.len()].join(", ");
+            where_sql.push_str(&format!(" AND framework IN ({marks})"));
+            args.extend(allowed.iter().cloned().map(rusqlite::types::Value::from));
+        }
+    }
+    if let Some(search) = clean(&q.search) {
+        let pattern = like_pattern(&search.to_ascii_lowercase());
+        where_sql.push_str(
+            " AND (LOWER(control_id) LIKE ? ESCAPE '\\' OR LOWER(control_title) LIKE ? ESCAPE '\\' \
+              OR LOWER(resource_id) LIKE ? ESCAPE '\\' OR LOWER(reason) LIKE ? ESCAPE '\\' \
+              OR LOWER(framework) LIKE ? ESCAPE '\\')",
+        );
+        for _ in 0..5 {
+            args.push(pattern.clone().into());
+        }
+    }
+
+    let total: i64 = conn
+        .query_row(
+            &format!("SELECT COUNT(*) FROM findings WHERE {where_sql}"),
+            rusqlite::params_from_iter(args.iter()),
+            |r| r.get(0),
+        )
+        .map_err(|e| ApiError::internal(format!("Failed counting findings: {e}")))?;
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen
+             FROM findings WHERE {where_sql} ORDER BY {order_by} LIMIT ? OFFSET ?"
+        ))
+        .map_err(|e| ApiError::internal(format!("Failed preparing findings query: {e}")))?;
+    args.push(page.limit.into());
+    args.push(page.offset.into());
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+            let ev_str: String = r.get(12)?;
+            let det_str: String = r.get(13)?;
+            Ok(FindingRow {
+                id: r.get(0)?,
+                org_id: r.get(1)?,
+                entity_id: r.get(2)?,
+                framework: r.get(3)?,
+                framework_version: r.get(4)?,
+                control_id: r.get(5)?,
+                control_title: r.get(6)?,
+                severity: r.get(7)?,
+                resource_id: r.get(8)?,
+                status: r.get(9)?,
+                reason: r.get(10)?,
+                remediation: r.get(11)?,
+                evidence_ids: serde_json::from_str(&ev_str).unwrap_or_default(),
+                details: serde_json::from_str(&det_str).unwrap_or_else(|_| json!({})),
+                owner_user_id: r.get(14)?,
+                triage_note: r.get(15)?,
+                first_seen: parse_dt(&r.get::<_, String>(16)?),
+                last_seen: parse_dt(&r.get::<_, String>(17)?),
+            })
+        })
+        .map_err(|e| ApiError::internal(format!("Failed querying findings: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Failed collecting findings: {e}")))?;
+    Ok((page_headers(total, page), Json(rows)))
 }
 
 pub async fn evaluate_all(

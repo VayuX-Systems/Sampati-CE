@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
+use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
 use crate::core::first_evidence::{
     ControlEvidenceGuidance, guidance_map, load_control_definitions, tenant_evidence_state,
@@ -51,6 +52,116 @@ pub struct OverviewOut {
 #[derive(Debug, Deserialize)]
 pub struct ControlsQuery {
     pub framework: Option<String>,
+    pub severity: Option<String>,
+    pub category: Option<String>,
+    /// Evidence requirement (one entry of a control's `requires` list).
+    /// An empty value selects controls declaring no requirement.
+    pub requirement: Option<String>,
+    /// Search control id, title, description, category, framework and
+    /// evidence requirement across the whole catalogue.
+    pub search: Option<String>,
+    pub limit: Option<i64>,
+    pub per_page: Option<i64>,
+    pub offset: Option<i64>,
+    pub page: Option<i64>,
+    /// framework (default) | control_id | title | severity | category
+    pub sort: Option<String>,
+    pub order: Option<String>,
+}
+
+fn controls_order_by(sort: Option<&str>, order: Option<&str>) -> Result<String, ApiError> {
+    let sort = sort
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("framework");
+    let desc = match order.map(str::trim).filter(|v| !v.is_empty()) {
+        None | Some("asc") => false,
+        Some("desc") => true,
+        Some(other) => {
+            return Err(ApiError::bad_request(format!(
+                "order must be 'asc' or 'desc', got '{other}'"
+            )));
+        }
+    };
+    let dir = if desc { "DESC" } else { "ASC" };
+    let primary = match sort {
+        "framework" => format!("framework {dir}, control_id {dir}"),
+        "control_id" => format!("control_id {dir}"),
+        "title" => format!("title {dir}"),
+        "severity" => format!(
+            "CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END {dir}"
+        ),
+        "category" => format!("category {dir}"),
+        other => {
+            return Err(ApiError::bad_request(format!(
+                "sort must be one of framework, control_id, title, severity, category; got '{other}'"
+            )));
+        }
+    };
+    Ok(format!("{primary}, framework ASC, control_id ASC, id ASC"))
+}
+
+/// SQL filter shared by the controls list and its summary so the page,
+/// the total and the summary always describe the same dataset.
+fn controls_filter(
+    q: &ControlsQuery,
+    assigned: Option<&[String]>,
+) -> (String, Vec<rusqlite::types::Value>) {
+    let mut where_sql = String::from("1 = 1");
+    let mut args: Vec<rusqlite::types::Value> = Vec::new();
+    for (column, value) in [
+        ("framework", clean(&q.framework)),
+        ("severity", clean(&q.severity)),
+        ("category", clean(&q.category)),
+    ] {
+        if let Some(v) = value {
+            where_sql.push_str(&format!(" AND {column} = ?"));
+            args.push(v.into());
+        }
+    }
+    if let Some(allowed) = assigned {
+        if allowed.is_empty() {
+            where_sql.push_str(" AND 1 = 0");
+        } else {
+            let marks = vec!["?"; allowed.len()].join(", ");
+            where_sql.push_str(&format!(" AND framework IN ({marks})"));
+            args.extend(allowed.iter().cloned().map(rusqlite::types::Value::from));
+        }
+    }
+    if let Some(requirement) = q.requirement.as_deref().map(str::trim) {
+        if requirement.is_empty() {
+            where_sql.push_str(
+                " AND NOT EXISTS (SELECT 1 FROM json_each(controls.requires) \
+                  WHERE TRIM(json_each.value) <> '')",
+            );
+        } else {
+            where_sql.push_str(
+                " AND EXISTS (SELECT 1 FROM json_each(controls.requires) \
+                  WHERE TRIM(json_each.value) = ?)",
+            );
+            args.push(requirement.to_string().into());
+        }
+    }
+    if let Some(search) = clean(&q.search) {
+        // Every term must match somewhere, mirroring the old client search.
+        for term in search.split_whitespace() {
+            let normalized = term.replace(['_', '-'], " ").to_ascii_lowercase();
+            let pattern = like_pattern(&normalized);
+            where_sql.push_str(
+                " AND (LOWER(REPLACE(REPLACE(control_id, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(title, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(description, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(category, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(framework, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(requires, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
+                  OR LOWER(REPLACE(REPLACE(citations, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\')",
+            );
+            for _ in 0..7 {
+                args.push(pattern.clone().into());
+            }
+        }
+    }
+    (where_sql, args)
 }
 
 pub async fn overview(
@@ -317,51 +428,230 @@ pub async fn list_controls(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<ControlsQuery>,
-) -> Result<Json<Vec<ControlOut>>, ApiError> {
+) -> Result<(HeaderMap, Json<Vec<ControlOut>>), ApiError> {
     let user = authenticate(&state, &headers)?;
+    let page = resolve_page(q.limit, q.offset, q.page, q.per_page, MAX_LIMIT)?;
+    let order_by = controls_order_by(q.sort.as_deref(), q.order.as_deref())?;
     let conn = state.db.lock();
     let assigned = state
         .extensions
         .entity_framework_filter(&conn, &user.entity_id);
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint
-             FROM controls ORDER BY framework, control_id",
+    let (where_sql, mut args) = controls_filter(&q, assigned.as_deref());
+
+    let total: i64 = conn
+        .query_row(
+            &format!("SELECT COUNT(*) FROM controls WHERE {where_sql}"),
+            rusqlite::params_from_iter(args.iter()),
+            |r| r.get(0),
         )
+        .map_err(|e| ApiError::internal(format!("Failed counting controls: {e}")))?;
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint
+             FROM controls WHERE {where_sql} ORDER BY {order_by} LIMIT ? OFFSET ?"
+        ))
         .map_err(|e| ApiError::internal(format!("Failed preparing controls query: {e}")))?;
-
+    args.push(page.limit.into());
+    args.push(page.offset.into());
     let rows = stmt
-        .query_map([], decode_control_row)
-        .map_err(|e| ApiError::internal(format!("Failed querying controls: {e}")))?;
-
-    let mut out = Vec::new();
-    for item in rows {
-        let c = item.map_err(|e| ApiError::internal(format!("Control decode error: {e}")))?;
-        if let Some(ref fw) = q.framework
-            && !fw.trim().is_empty()
-            && &c.framework != fw
-        {
-            continue;
-        }
-        if let Some(allowed) = &assigned
-            && !allowed.iter().any(|a| a == &c.framework)
-        {
-            continue;
-        }
-        out.push(c);
-    }
+        .query_map(rusqlite::params_from_iter(args.iter()), decode_control_row)
+        .map_err(|e| ApiError::internal(format!("Failed querying controls: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Control decode error: {e}")))?;
+    // Evidence guidance (#123) is attached to the returned page only;
+    // the payload stays one page even though guidance is derived from
+    // the tenant's evidence state.
     let definitions = load_control_definitions(&conn, None).unwrap_or_default();
     let (present, manual, _) =
         tenant_evidence_state(&conn, &user.org_id, &user.entity_id).unwrap_or_default();
     let guidance = guidance_map(&definitions, &present, &manual);
-    let out = out
+    let rows = rows
         .into_iter()
         .map(|c| ControlOut {
             evidence_guidance: guidance.get(&c.control_id).cloned(),
             control: c,
         })
         .collect();
-    Ok(Json(out))
+    Ok((page_headers(total, page), Json(rows)))
+}
+
+#[derive(Debug, Serialize)]
+pub struct FrameworkCountOut {
+    pub framework: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RequirementCoverageOut {
+    pub requirement: String,
+    pub control_count: usize,
+    pub frameworks: Vec<FrameworkCountOut>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ControlsSummaryOut {
+    /// Controls matching the filters.
+    pub total: usize,
+    pub frameworks: Vec<FrameworkCountOut>,
+    /// Evidence-requirement groups among the matching controls, largest
+    /// cross-framework groups first. A control with several requirements
+    /// appears in each of its groups.
+    pub requirements: Vec<RequirementCoverageOut>,
+    /// Requirement coverage over every visible control (filters ignored),
+    /// so a control still shows the other frameworks sharing its evidence
+    /// while a framework filter is on.
+    pub requirement_coverage: Vec<RequirementCoverageOut>,
+    pub distinct_frameworks: usize,
+    pub distinct_requirements: usize,
+    /// Requirements at least two frameworks map to (over all visible controls).
+    pub shared_requirements: usize,
+    /// Matching controls sitting under a shared requirement, counted once.
+    pub controls_on_shared_requirements: usize,
+}
+
+fn requirement_coverage(rows: &[(String, String, Vec<String>)]) -> Vec<RequirementCoverageOut> {
+    // requirement -> framework -> set of control ids
+    let mut by_req: BTreeMap<String, BTreeMap<String, std::collections::BTreeSet<String>>> =
+        BTreeMap::new();
+    for (id, framework, requires) in rows {
+        let mut reqs: Vec<String> = requires
+            .iter()
+            .map(|r| r.trim().to_string())
+            .filter(|r| !r.is_empty())
+            .collect();
+        reqs.sort();
+        reqs.dedup();
+        if reqs.is_empty() {
+            reqs.push(String::new());
+        }
+        for req in reqs {
+            by_req
+                .entry(req)
+                .or_default()
+                .entry(framework.clone())
+                .or_default()
+                .insert(id.clone());
+        }
+    }
+    let mut out: Vec<RequirementCoverageOut> = by_req
+        .into_iter()
+        .map(|(requirement, frameworks)| {
+            let mut counts: Vec<FrameworkCountOut> = frameworks
+                .into_iter()
+                .map(|(framework, ids)| FrameworkCountOut {
+                    framework,
+                    count: ids.len(),
+                })
+                .collect();
+            counts.sort_by(|a, b| b.count.cmp(&a.count).then(a.framework.cmp(&b.framework)));
+            RequirementCoverageOut {
+                control_count: counts.iter().map(|c| c.count).sum(),
+                requirement,
+                frameworks: counts,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        (a.requirement.is_empty())
+            .cmp(&b.requirement.is_empty())
+            .then(b.frameworks.len().cmp(&a.frameworks.len()))
+            .then(b.control_count.cmp(&a.control_count))
+            .then(a.requirement.cmp(&b.requirement))
+    });
+    out
+}
+
+fn load_control_index(
+    conn: &rusqlite::Connection,
+    where_sql: &str,
+    args: &[rusqlite::types::Value],
+) -> Result<Vec<(String, String, Vec<String>)>, ApiError> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, framework, requires FROM controls WHERE {where_sql}"
+        ))
+        .map_err(|e| ApiError::internal(format!("Failed preparing controls summary: {e}")))?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+            let requires: String = r.get(2)?;
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                serde_json::from_str::<Vec<String>>(&requires).unwrap_or_default(),
+            ))
+        })
+        .map_err(|e| ApiError::internal(format!("Failed querying controls summary: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Controls summary decode error: {e}")))?;
+    Ok(rows)
+}
+
+/// Aggregates for the controls page, computed server-side over the whole
+/// catalogue so the page itself only ever loads one page of controls.
+pub async fn controls_summary(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ControlsQuery>,
+) -> Result<Json<ControlsSummaryOut>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    let conn = state.db.lock();
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &user.entity_id);
+    let (where_sql, args) = controls_filter(&q, assigned.as_deref());
+    let matching = load_control_index(&conn, &where_sql, &args)?;
+    let universe_query = ControlsQuery {
+        framework: None,
+        severity: None,
+        category: None,
+        requirement: None,
+        search: None,
+        limit: None,
+        per_page: None,
+        offset: None,
+        page: None,
+        sort: None,
+        order: None,
+    };
+    let (universe_where, universe_args) = controls_filter(&universe_query, assigned.as_deref());
+    let universe = load_control_index(&conn, &universe_where, &universe_args)?;
+
+    let requirements = requirement_coverage(&matching);
+    let requirement_coverage_all = requirement_coverage(&universe);
+    let shared: std::collections::BTreeSet<&str> = requirement_coverage_all
+        .iter()
+        .filter(|g| !g.requirement.is_empty() && g.frameworks.len() > 1)
+        .map(|g| g.requirement.as_str())
+        .collect();
+    let controls_on_shared = matching
+        .iter()
+        .filter(|(_, _, requires)| requires.iter().any(|r| shared.contains(r.trim())))
+        .count();
+    let mut framework_counts: BTreeMap<String, usize> = BTreeMap::new();
+    for (_, framework, _) in &matching {
+        *framework_counts.entry(framework.clone()).or_insert(0) += 1;
+    }
+    let frameworks: Vec<FrameworkCountOut> = framework_counts
+        .into_iter()
+        .map(|(framework, count)| FrameworkCountOut { framework, count })
+        .collect();
+    Ok(Json(ControlsSummaryOut {
+        total: matching.len(),
+        distinct_frameworks: frameworks.len(),
+        distinct_requirements: requirements
+            .iter()
+            .filter(|g| !g.requirement.is_empty())
+            .count(),
+        shared_requirements: requirements
+            .iter()
+            .filter(|g| shared.contains(g.requirement.as_str()))
+            .count(),
+        controls_on_shared_requirements: controls_on_shared,
+        frameworks,
+        requirements,
+        requirement_coverage: requirement_coverage_all,
+    }))
 }
 
 pub async fn get_control(
