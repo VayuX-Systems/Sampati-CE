@@ -494,3 +494,207 @@ mappings:
       12-month clock. Passing the common control alone gives partial credit; this requirement''s own evidence
       must also pass.'
     evaluation: direct_row
+- control_id: DPDP-03
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: notice before/with consent request
+    evaluation: direct_row
+- control_id: DPDP-04
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: standalone clear itemised notice
+    evaluation: direct_row
+- control_id: DPDP-05
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: notice explains withdrawal/rights/Board complaint
+    evaluation: direct_row
+- control_id: DPDP-06
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: notice language choice (English/Eighth Schedule)
+    evaluation: direct_row
+- control_id: DPDP-09
+  common_control_id: DAT-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: consent limited to necessary personal data
+    evaluation: direct_row
+- control_id: DPDP-10
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: consent request in clear plain language
+    evaluation: direct_row
+- control_id: DPDP-12
+  common_control_id: PRI-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: withdrawal as easy as giving consent
+    evaluation: direct_row
+- control_id: DPDP-13
+  common_control_id: PRI-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: processing stops after withdrawal
+    evaluation: direct_row
+- control_id: DPDP-18
+  common_control_id: PRI-16
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: fiduciary remains responsible for processor processing
+    evaluation: direct_row
+- control_id: DPDP-25
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: backup/continuity for personal data
+    evaluation: direct_row
+- control_id: DPDP-28
+  common_control_id: INC-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: affected principals intimated without delay
+    evaluation: direct_row
+- control_id: DPDP-29
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Board intimated without delay
+    evaluation: direct_row
+- control_id: DPDP-30
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: detailed Board report within 72 hours
+    evaluation: direct_row
+- control_id: DPDP-48
+  common_control_id: PRI-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: grievances answered within prescribed period
+    evaluation: direct_row
+- control_id: DPDP-50
+  common_control_id: PRI-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: means to exercise rights published
+    evaluation: direct_row
+- control_id: DPDP-52
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: exemptions relied on only where applicable
+    evaluation: direct_row
+- control_id: DPDP-55
+  common_control_id: INC-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: prescribed breach-intimation details to principals
+    evaluation: direct_row
+- control_id: DPDP-56
+  common_control_id: PRI-33
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: rights requests identity-verified/answered in period
+    evaluation: direct_row
+- control_id: DPDP-62
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: phased commencement readiness tracking
+    evaluation: direct_row
+- control_id: DPDP-63
+  common_control_id: GOV-22
+  mapping_type: related
+  confidence: low
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: DPDP-66
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: State legitimate-use prescribed standards
+    evaluation: direct_row
+- control_id: DPDP-74
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: prescribed particulars in Board breach report
+    evaluation: direct_row
+- control_id: DPDP-76
+  common_control_id: PRI-21
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: only Board-registered Consent Managers engaged
+    evaluation: direct_row

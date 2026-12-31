@@ -540,3 +540,553 @@ mappings:
   confidence: medium
   review_status: draft
   source: keyword-cluster-v1
+- control_id: GDPR-05
+  common_control_id: DAT-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: GDPR-06
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Identifiable form no longer than necessary
+    evaluation: direct_row
+- control_id: GDPR-07
+  common_control_id: DAT-21
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Integrity and confidentiality.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-10
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Consent freely given/specific/informed/unambiguous/withdrawable
+    evaluation: direct_row
+- control_id: GDPR-12
+  common_control_id: PRI-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Special-category processing only under Art.9 exception
+    evaluation: direct_row
+- control_id: GDPR-13
+  common_control_id: DAT-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Criminal-offence data only under authority/member-state law
+    evaluation: direct_row
+- control_id: GDPR-14
+  common_control_id: PRI-33
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Plain-language info/rights responses within one month (+2 extension)
+    evaluation: direct_row
+- control_id: GDPR-15
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Art.13 information at collection from subject
+    evaluation: direct_row
+- control_id: GDPR-16
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Art.14 information where data from another source
+    evaluation: direct_row
+- control_id: GDPR-20
+  common_control_id: PRI-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Restriction under Art.18 conditions
+    evaluation: direct_row
+- control_id: GDPR-25
+  common_control_id: PRI-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Controller TOMs proportionate to risk, reviewed
+    evaluation: direct_row
+- control_id: GDPR-27
+  common_control_id: PRI-18
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: GDPR-29
+  common_control_id: VEN-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Processor contracts/guarantees (Art.28)
+    evaluation: direct_row
+- control_id: GDPR-30
+  common_control_id: PRI-16
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: GDPR-32
+  common_control_id: GOV-20
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Cooperate with supervisory authority on request
+    evaluation: direct_row
+- control_id: GDPR-33
+  common_control_id: DAT-21
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Security of processing. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-35
+  common_control_id: INC-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: GDPR-38
+  common_control_id: PRI-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPO designated where required.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-39
+  common_control_id: PRI-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPO position protected. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-40
+  common_control_id: PRI-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPO tasks performed. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-41
+  common_control_id: GOV-28
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Codes of conduct and certification
+      considered. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-42
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: General principle for international transfers
+    evaluation: direct_row
+- control_id: GDPR-44
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Appropriate transfer safeguards in place
+    evaluation: direct_row
+- control_id: GDPR-45
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Derogations only exceptionally
+    evaluation: direct_row
+- control_id: GDPR-46
+  common_control_id: PRI-47
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Processing not requiring identification
+      handled. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-47
+  common_control_id: PRI-49
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Article 23 restrictions relied
+      on only where lawful. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-48
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Binding corporate rules approved/applied
+    evaluation: direct_row
+- control_id: GDPR-49
+  common_control_id: PRI-32
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Third-country authority disclosure requests controlled
+    evaluation: direct_row
+- control_id: GDPR-50
+  common_control_id: GOV-43
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Compensation and liability
+      exposure managed. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-51
+  common_control_id: GOV-43
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Administrative fine exposure
+      understood and mitigated. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-52
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Member-State penalties/national rules tracked
+    evaluation: direct_row
+- control_id: GDPR-53
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Material-scope/household-activity boundary evidenced
+    evaluation: direct_row
+- control_id: GDPR-54
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Extraterritorial targeting/establishment test per activity
+    evaluation: direct_row
+- control_id: GDPR-57
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Member-State law basis for public-task/legal-obligation processing
+    evaluation: direct_row
+- control_id: GDPR-58
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Consent request distinguishable/intelligible
+    evaluation: direct_row
+- control_id: GDPR-60
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Conditionality/freely-given assessment
+    evaluation: direct_row
+- control_id: GDPR-63
+  common_control_id: PRI-33
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Facilitate exercise of data-subject rights
+    evaluation: direct_row
+- control_id: GDPR-64
+  common_control_id: PRI-33
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Manifestly unfounded requests, fees, identity checks
+    evaluation: direct_row
+- control_id: GDPR-65
+  common_control_id: PRI-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automated-decision information in notices/access replies
+    evaluation: direct_row
+- control_id: GDPR-66
+  common_control_id: PRI-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Copy of data; protect others rights
+    evaluation: direct_row
+- control_id: GDPR-69
+  common_control_id: PRI-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Restricted use; notice before lifting restriction
+    evaluation: direct_row
+- control_id: GDPR-73
+  common_control_id: PRI-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automated-decision exceptions/safeguards/special-category bar
+    evaluation: direct_row
+- control_id: GDPR-75
+  common_control_id: PRI-19
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'By default: amount/extent/storage/accessibility minimised'
+    evaluation: direct_row
+- control_id: GDPR-76
+  common_control_id: PRI-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Arrangement essence available; rights against each joint controller
+    evaluation: direct_row
+- control_id: GDPR-83
+  common_control_id: PRI-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Processor outside instructions treated as controller
+    evaluation: direct_row
+- control_id: GDPR-88
+  common_control_id: GOV-28
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Security codes or certification
+      and authorised-person instructions. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-91
+  common_control_id: INC-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Breach communication content/exceptions/authority direction
+    evaluation: direct_row
+- control_id: GDPR-97
+  common_control_id: PRI-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPO expertise, published contact
+      details and authority communication. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-98
+  common_control_id: PRI-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPO involvement, independence,
+      secrecy and conflicts. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-101
+  common_control_id: GOV-28
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Certification use, validity
+      and certification bodies. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-102
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Onward transfers covered by transfer rules
+    evaluation: direct_row
+- control_id: GDPR-107
+  common_control_id: PRI-10
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Verify/handle representative mandates incl. compensation claims
+    evaluation: direct_row
+- control_id: GDPR-109
+  common_control_id: PRI-49
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Freedom of expression and
+      information reconciliation. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-110
+  common_control_id: PRI-49
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Public access to official
+      documents. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-111
+  common_control_id: DAT-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: National identification number processing safeguards
+    evaluation: direct_row
+- control_id: GDPR-112
+  common_control_id: PRI-26
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Employment-context processing rules
+    evaluation: direct_row
+- control_id: GDPR-115
+  common_control_id: PRI-32
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Professional secrecy vs supervisory-authority access
+    evaluation: direct_row
+- control_id: GDPR-116
+  common_control_id: PRI-49
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Churches and religious associations''
+      existing rules. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-117
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: GDPR/ePrivacy regime mapping to avoid gaps/duplication
+    evaluation: direct_row

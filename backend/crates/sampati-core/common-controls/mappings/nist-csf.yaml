@@ -405,3 +405,529 @@ mappings:
   confidence: high
   review_status: draft
   source: keyword-cluster-v1
+- control_id: NIST-GV.OC-01
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Mission informs cyber risk management.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-02
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Stakeholder cyber expectations understood.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-03
+  common_control_id: GOV-07
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.OC-04
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Critical objectives/services stakeholders depend on communicated.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-05
+  common_control_id: RSK-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Dependencies organisation relies on understood/communicated.
+    evaluation: direct_row
+- control_id: NIST-GV.RR-01
+  common_control_id: GOV-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Leadership accountability and risk-aware culture.
+    evaluation: direct_row
+- control_id: NIST-GV.RR-02
+  common_control_id: GOV-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.RR-04
+  common_control_id: PPL-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Cybersecurity embedded across HR practices.
+    evaluation: direct_row
+- control_id: NIST-GV.PO-01
+  common_control_id: GOV-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.PO-02
+  common_control_id: GOV-05
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-02
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Supplier/customer/partner cyber roles coordinated.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-04
+  common_control_id: VEN-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Suppliers known and prioritised by criticality.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-05
+  common_control_id: VEN-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-07
+  common_control_id: VEN-05
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-08
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Suppliers included in incident planning/response/recovery.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-09
+  common_control_id: VEN-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Supply-chain practices monitored through life cycle.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-10
+  common_control_id: VEN-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-ID.AM-03
+  common_control_id: AST-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-ID.AM-05
+  common_control_id: AST-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Assets prioritised by classification/criticality/mission impact.
+    evaluation: direct_row
+- control_id: NIST-ID.AM-08
+  common_control_id: AST-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: All asset types managed through life cycle.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-01
+  common_control_id: GOV-14
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-ID.IM-02
+  common_control_id: GOV-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Improvements from tests/exercises incl. suppliers.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-03
+  common_control_id: GOV-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Improvements from operational execution.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-04
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Cyber plans established/communicated/maintained/improved.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-01
+  common_control_id: IAM-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-PR.AA-02
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Identities proofed and bound to credentials.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-03
+  common_control_id: IAM-19
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Risk-commensurate authentication of users/services/hardware.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-04
+  common_control_id: IAM-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Identity assertions protected/conveyed/verified.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-05
+  common_control_id: IAM-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-PR.AT-02
+  common_control_id: PPL-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-PR.DS-01
+  common_control_id: DAT-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: CIA of data at rest, not encryption alone.
+    evaluation: direct_row
+- control_id: NIST-PR.DS-02
+  common_control_id: DAT-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: CIA of data in transit, not encryption alone.
+    evaluation: direct_row
+- control_id: NIST-PR.DS-10
+  common_control_id: DAT-24
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data in use protected. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.DS-11
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Backups created, protected, maintained and tested.
+    evaluation: direct_row
+- control_id: NIST-PR.PS-02
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Software maintained/replaced/removed commensurate with risk.
+    evaluation: direct_row
+- control_id: NIST-PR.PS-03
+  common_control_id: AST-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Hardware maintained/replaced/removed commensurate with risk.
+    evaluation: direct_row
+- control_id: NIST-PR.IR-03
+  common_control_id: RES-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Resilience mechanisms in normal and adverse situations.
+    evaluation: direct_row
+- control_id: NIST-PR.IR-04
+  common_control_id: RES-09
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-DE.CM-01
+  common_control_id: NET-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-DE.CM-02
+  common_control_id: PHY-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Physical environment monitored for adverse events.
+    evaluation: direct_row
+- control_id: NIST-DE.CM-03
+  common_control_id: LOG-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Personnel activity and technology usage monitored.
+    evaluation: direct_row
+- control_id: NIST-DE.CM-09
+  common_control_id: LOG-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Computing hardware/software/runtime/data monitored.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-02
+  common_control_id: LOG-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Adverse events analysed for associated activities.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-03
+  common_control_id: LOG-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Correlation of information from multiple sources.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-04
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Impact/scope of adverse events estimated.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-06
+  common_control_id: LOG-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Event information provided to authorised staff/tools.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-08
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incidents declared against defined criteria.
+    evaluation: direct_row
+- control_id: NIST-RS.MA-02
+  common_control_id: INC-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-RS.MA-03
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incidents categorised and prioritised.
+    evaluation: direct_row
+- control_id: NIST-RS.MA-04
+  common_control_id: INC-09
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-RS.MA-05
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Criteria for initiating incident recovery applied.
+    evaluation: direct_row
+- control_id: NIST-RS.AN-06
+  common_control_id: INC-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Investigation actions recorded with integrity/provenance.
+    evaluation: direct_row
+- control_id: NIST-RS.AN-07
+  common_control_id: INC-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: NIST-RS.AN-08
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incident magnitude estimated/validated.
+    evaluation: direct_row
+- control_id: NIST-RS.CO-02
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Internal/external stakeholders notified of incidents.
+    evaluation: direct_row
+- control_id: NIST-RS.CO-03
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incident information shared with designated stakeholders.
+    evaluation: direct_row
+- control_id: NIST-RS.MI-01
+  common_control_id: INC-10
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Containment of incidents generally, beyond malware.
+    evaluation: direct_row
+- control_id: NIST-RS.MI-02
+  common_control_id: INC-10
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Eradication of incidents generally, beyond malware.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-02
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery actions selected/scoped/prioritised/performed.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-03
+  common_control_id: RES-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Backup/restoration-asset integrity verified before restore.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-05
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Restored-asset integrity verified, normal status confirmed.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-06
+  common_control_id: INC-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery completion declared against criteria, documentation completed.
+    evaluation: direct_row
+- control_id: NIST-RC.CO-03
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery progress communicated to stakeholders.
+    evaluation: direct_row
+- control_id: NIST-RC.CO-04
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Public recovery updates via approved messaging.
+    evaluation: direct_row

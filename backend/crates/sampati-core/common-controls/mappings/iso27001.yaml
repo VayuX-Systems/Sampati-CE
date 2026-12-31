@@ -656,3 +656,533 @@ mappings:
       Passing the common control alone gives partial credit; this requirement''s own evidence must also
       pass.'
     evaluation: direct_row
+- control_id: ISO27001-A.5.3
+  common_control_id: GOV-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.5.4
+  common_control_id: GOV-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: management requires personnel to apply security per policies/procedures
+    evaluation: direct_row
+- control_id: ISO27001-A.5.5
+  common_control_id: GOV-29
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Contact with relevant authorities.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.6
+  common_control_id: GOV-29
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Contact with special interest
+      groups. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.11
+  common_control_id: AST-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: assets returned on termination/change of employment, contract or agreement
+    evaluation: direct_row
+- control_id: ISO27001-A.5.16
+  common_control_id: IAM-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.5.17
+  common_control_id: IAM-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: authentication information allocation/management process, personnel advised on protecting
+      it
+    evaluation: direct_row
+- control_id: ISO27001-A.5.18
+  common_control_id: IAM-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: access rights provisioned, reviewed, modified and removed per access policy
+    evaluation: direct_row
+- control_id: ISO27001-A.5.19
+  common_control_id: RSK-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: processes to manage security risks of supplier products/services
+    evaluation: direct_row
+- control_id: ISO27001-A.5.22
+  common_control_id: VEN-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: supplier security practices/service delivery monitored, reviewed and change managed
+    evaluation: direct_row
+- control_id: ISO27001-A.5.23
+  common_control_id: VEN-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: cloud acquisition, use, management and exit processes per security requirements
+    evaluation: direct_row
+- control_id: ISO27001-A.5.25
+  common_control_id: INC-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.5.26
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: incidents responded to per documented procedures
+    evaluation: direct_row
+- control_id: ISO27001-A.5.27
+  common_control_id: INC-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.5.28
+  common_control_id: INC-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.5.29
+  common_control_id: RES-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: maintain information security at appropriate level during disruption
+    evaluation: direct_row
+- control_id: ISO27001-A.5.32
+  common_control_id: GOV-37
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Intellectual property rights
+      protected. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.33
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: records protected from loss, destruction, falsification and unauthorised access/release
+    evaluation: direct_row
+- control_id: ISO27001-A.5.34
+  common_control_id: GOV-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: privacy/PII preservation requirements identified and met
+    evaluation: direct_row
+- control_id: ISO27001-A.5.35
+  common_control_id: GOV-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: security management approach/implementation independently reviewed at intervals or after
+      significant change
+    evaluation: direct_row
+- control_id: ISO27001-A.5.37
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: documented operating procedures available to personnel who need them
+    evaluation: direct_row
+- control_id: ISO27001-A.6.2
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: security responsibilities stated in employment contract terms
+    evaluation: direct_row
+- control_id: ISO27001-A.6.3
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: awareness/education/training and regular updates incl. relevant interested parties
+    evaluation: direct_row
+- control_id: ISO27001-A.6.5
+  common_control_id: IAM-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: security responsibilities remaining after termination/change defined, enforced, communicated
+    evaluation: direct_row
+- control_id: ISO27001-A.6.8
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: personnel mechanism to report observed/suspected security events timely
+    evaluation: direct_row
+- control_id: ISO27001-A.7.2
+  common_control_id: PHY-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.7.3
+  common_control_id: PHY-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: physical security for offices, rooms and facilities designed and implemented
+    evaluation: direct_row
+- control_id: ISO27001-A.7.8
+  common_control_id: PHY-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.7.10
+  common_control_id: AST-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: storage media managed through acquisition, use, transportation and disposal per classification
+    evaluation: direct_row
+- control_id: ISO27001-A.7.11
+  common_control_id: RES-12
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.1
+  common_control_id: END-17
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.3
+  common_control_id: IAM-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: access to information/assets restricted per access control policy
+    evaluation: direct_row
+- control_id: ISO27001-A.8.4
+  common_control_id: IAM-20
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.5
+  common_control_id: IAM-19
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.10
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: information in systems/devices/media deleted when no longer required
+    evaluation: direct_row
+- control_id: ISO27001-A.8.13
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: backups of information, software and systems maintained and regularly tested
+    evaluation: direct_row
+- control_id: ISO27001-A.8.15
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: logs produced, stored, protected and analysed incl. exceptions/faults
+    evaluation: direct_row
+- control_id: ISO27001-A.8.19
+  common_control_id: AST-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: software installation on operational systems securely managed
+    evaluation: direct_row
+- control_id: ISO27001-A.8.20
+  common_control_id: NET-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: networks and network devices secured, managed and controlled
+    evaluation: direct_row
+- control_id: ISO27001-A.8.21
+  common_control_id: NET-04
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.24
+  common_control_id: DAT-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: cryptography rules incl. key management defined and implemented
+    evaluation: direct_row
+- control_id: ISO27001-A.8.28
+  common_control_id: APP-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: secure coding principles applied in development
+    evaluation: direct_row
+- control_id: ISO27001-A.8.31
+  common_control_id: APP-13
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-A.8.33
+  common_control_id: APP-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: test information selected, protected and managed
+    evaluation: direct_row
+- control_id: ISO27001-A.8.34
+  common_control_id: ASR-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: audit testing on operational systems planned/agreed to minimise disruption
+    evaluation: direct_row
+- control_id: ISO27001-4.1
+  common_control_id: GOV-11
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-4.4
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: ISMS and its processes established, implemented, maintained and continually improved
+    evaluation: direct_row
+- control_id: ISO27001-6.1.1
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: risks and opportunities to ISMS outcomes determined and addressed
+    evaluation: direct_row
+- control_id: ISO27001-6.3
+  common_control_id: GOV-40
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Changes to the ISMS planned.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-7.1
+  common_control_id: GOV-16
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-7.2
+  common_control_id: PPL-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Competence of people affecting
+      security ensured. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-7.3
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: awareness of policy, contribution to ISMS effectiveness, nonconformance implications
+    evaluation: direct_row
+- control_id: ISO27001-7.4
+  common_control_id: GOV-38
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Internal and external ISMS
+      communications determined. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-8.1
+  common_control_id: GOV-25
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: operational processes planned/controlled incl. criteria, planned/unintended change review
+    evaluation: direct_row
+- control_id: ISO27001-8.2
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: risk assessments at planned intervals/significant change, results retained
+    evaluation: direct_row
+- control_id: ISO27001-9.2.1
+  common_control_id: GOV-12
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: ISO27001-4.1-Amd1
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: climate-change relevance to ISMS purpose/outcomes determined
+    evaluation: direct_row
+- control_id: ISO27001-4.2-Amd1
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: interested parties' climate-related requirements considered
+    evaluation: direct_row
+- control_id: ISO27001-5.2a
+  common_control_id: GOV-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: policy appropriate to purpose and context
+    evaluation: direct_row
+- control_id: ISO27001-5.2c
+  common_control_id: GOV-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: policy commitment to satisfy applicable security requirements
+    evaluation: direct_row
+- control_id: ISO27001-6.1.3a
+  common_control_id: RSK-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: treatment options selected from assessment results
+    evaluation: direct_row
+- control_id: ISO27001-6.1.3b
+  common_control_id: RSK-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: all controls necessary for chosen treatment options determined
+    evaluation: direct_row
+- control_id: ISO27001-6.1.3c
+  common_control_id: ASR-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2

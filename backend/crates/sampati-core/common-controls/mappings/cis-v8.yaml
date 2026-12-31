@@ -655,3 +655,758 @@ mappings:
     description: 'Framework-specific requirement beyond the common control: DNS filtering used. Passing
       the common control alone gives partial credit; this requirement''s own evidence must also pass.'
     evaluation: direct_row
+- control_id: CIS-1.2
+  common_control_id: AST-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unauthorised assets removed/quarantined/excepted, weekly review
+    evaluation: direct_row
+- control_id: CIS-1.3
+  common_control_id: AST-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Active discovery tooling specifically
+    evaluation: direct_row
+- control_id: CIS-1.5
+  common_control_id: AST-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Passive discovery tooling specifically
+    evaluation: direct_row
+- control_id: CIS-2.2
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Only supported software authorised, monthly review
+    evaluation: direct_row
+- control_id: CIS-2.3
+  common_control_id: AST-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unauthorised software removed/excepted, monthly review
+    evaluation: direct_row
+- control_id: CIS-2.6
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Allowlist applies to software libraries loading into processes
+    evaluation: direct_row
+- control_id: CIS-2.7
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Allowlist applies to scripts
+    evaluation: direct_row
+- control_id: CIS-3.1
+  common_control_id: DAT-23
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data management process established.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-3.5
+  common_control_id: DAT-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure disposal proportionate to data sensitivity
+    evaluation: direct_row
+- control_id: CIS-3.6
+  common_control_id: END-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Encryption of sensitive data on end-user devices
+    evaluation: direct_row
+- control_id: CIS-3.8
+  common_control_id: AST-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Data flows incl. service-provider flows, yearly review
+    evaluation: direct_row
+- control_id: CIS-3.12
+  common_control_id: NET-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Segmentation of data processing/storage by sensitivity
+    evaluation: direct_row
+- control_id: CIS-4.2
+  common_control_id: NET-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure configuration process for network infrastructure
+    evaluation: direct_row
+- control_id: CIS-4.3
+  common_control_id: IAM-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automatic session locking after inactivity
+    evaluation: direct_row
+- control_id: CIS-4.4
+  common_control_id: END-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Host firewall specifically on servers
+    evaluation: direct_row
+- control_id: CIS-4.5
+  common_control_id: END-11
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-4.6
+  common_control_id: NET-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure protocols/methods for managing assets and software
+    evaluation: direct_row
+- control_id: CIS-4.7
+  common_control_id: IAM-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Default accounts/credentials disabled or changed
+    evaluation: direct_row
+- control_id: CIS-4.8
+  common_control_id: NET-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unnecessary services uninstalled/disabled
+    evaluation: direct_row
+- control_id: CIS-4.9
+  common_control_id: NET-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Trusted DNS servers configured on assets
+    evaluation: direct_row
+- control_id: CIS-4.10
+  common_control_id: IAM-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automatic lockout on portable devices
+    evaluation: direct_row
+- control_id: CIS-4.11
+  common_control_id: END-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Remote wipe on portable devices
+    evaluation: direct_row
+- control_id: CIS-4.12
+  common_control_id: END-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Enterprise/personal workspace separation on mobile devices
+    evaluation: direct_row
+- control_id: CIS-5.2
+  common_control_id: IAM-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unique passwords per asset/account
+    evaluation: direct_row
+- control_id: CIS-5.3
+  common_control_id: IAM-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Dormant threshold 45 days
+    evaluation: direct_row
+- control_id: CIS-5.4
+  common_control_id: IAM-21
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-5.5
+  common_control_id: IAM-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Service-account inventory, yearly review
+    evaluation: direct_row
+- control_id: CIS-6.1
+  common_control_id: IAM-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Authorised access-granting process generally
+    evaluation: direct_row
+- control_id: CIS-6.2
+  common_control_id: IAM-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Access-revoking process incl. termination
+    evaluation: direct_row
+- control_id: CIS-6.6
+  common_control_id: IAM-25
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Authentication and authorisation
+      systems inventoried. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-7.2
+  common_control_id: RSK-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Remediation process with risk-based timelines
+    evaluation: direct_row
+- control_id: CIS-7.3
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automated OS patching, monthly or more
+    evaluation: direct_row
+- control_id: CIS-7.4
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automated application patching, monthly or more
+    evaluation: direct_row
+- control_id: CIS-7.5
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Internal scans at least quarterly
+    evaluation: direct_row
+- control_id: CIS-7.6
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: External-facing asset scans at least monthly
+    evaluation: direct_row
+- control_id: CIS-7.7
+  common_control_id: RSK-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Remediation cycle monthly or more frequent
+    evaluation: direct_row
+- control_id: CIS-8.3
+  common_control_id: LOG-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Adequate log storage capacity for retention period
+    evaluation: direct_row
+- control_id: CIS-8.4
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Standardised detailed log fields/format
+    evaluation: direct_row
+- control_id: CIS-8.9
+  common_control_id: LOG-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-8.12
+  common_control_id: LOG-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Collection of service-provider logs
+    evaluation: direct_row
+- control_id: CIS-9.1
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Only supported browsers/email clients
+    evaluation: direct_row
+- control_id: CIS-9.3
+  common_control_id: NET-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: URL filtering of unapproved/malicious sites
+    evaluation: direct_row
+- control_id: CIS-9.4
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Only approved browser/email extensions
+    evaluation: direct_row
+- control_id: CIS-9.5
+  common_control_id: NET-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: DMARC specifically
+    evaluation: direct_row
+- control_id: CIS-9.6
+  common_control_id: NET-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Blocking unnecessary file types at email gateway
+    evaluation: direct_row
+- control_id: CIS-9.7
+  common_control_id: END-26
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Mail server anti-exploitation
+      features deployed. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-10.3
+  common_control_id: END-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Autorun/autoplay disabled for removable media
+    evaluation: direct_row
+- control_id: CIS-10.4
+  common_control_id: END-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Autorun/autoplay disabled for removable media
+    evaluation: direct_row
+- control_id: CIS-10.5
+  common_control_id: END-26
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Anti-exploitation features
+      enabled. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-11.2
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Automated backups on defined schedule
+    evaluation: direct_row
+- control_id: CIS-12.1
+  common_control_id: NET-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Network infrastructure software/firmware kept up to date
+    evaluation: direct_row
+- control_id: CIS-12.3
+  common_control_id: NET-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure protocols for network infrastructure management
+    evaluation: direct_row
+- control_id: CIS-12.5
+  common_control_id: IAM-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Centralised network AAA
+    evaluation: direct_row
+- control_id: CIS-12.6
+  common_control_id: NET-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure network management protocols
+    evaluation: direct_row
+- control_id: CIS-12.7
+  common_control_id: IAM-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: VPN plus MFA for remote devices
+    evaluation: direct_row
+- control_id: CIS-12.8
+  common_control_id: END-19
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-13.1
+  common_control_id: LOG-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Centralised security-event alerting/correlation
+    evaluation: direct_row
+- control_id: CIS-13.4
+  common_control_id: NET-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Traffic filtering between segments
+    evaluation: direct_row
+- control_id: CIS-13.10
+  common_control_id: NET-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Application-layer filtering
+    evaluation: direct_row
+- control_id: CIS-13.11
+  common_control_id: LOG-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Alerting thresholds tuned monthly or more
+    evaluation: direct_row
+- control_id: CIS-14.1
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Formal awareness programme, annual update
+    evaluation: direct_row
+- control_id: CIS-14.2
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Social-engineering recognition topic
+    evaluation: direct_row
+- control_id: CIS-14.3
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Authentication best-practices topic
+    evaluation: direct_row
+- control_id: CIS-14.5
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unintentional data-exposure topic
+    evaluation: direct_row
+- control_id: CIS-14.6
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incident recognition/reporting topic
+    evaluation: direct_row
+- control_id: CIS-14.8
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Insecure-network dangers topic
+    evaluation: direct_row
+- control_id: CIS-15.2
+  common_control_id: VEN-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Service-provider management policy, yearly review
+    evaluation: direct_row
+- control_id: CIS-15.3
+  common_control_id: VEN-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Classification by data sensitivity/criticality
+    evaluation: direct_row
+- control_id: CIS-15.5
+  common_control_id: VEN-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Assessment against security requirements
+    evaluation: direct_row
+- control_id: CIS-15.6
+  common_control_id: VEN-05
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-15.7
+  common_control_id: VEN-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Secure decommissioning at contract end
+    evaluation: direct_row
+- control_id: CIS-16.1
+  common_control_id: APP-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-16.2
+  common_control_id: APP-20
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Software vulnerability intake/addressing process
+    evaluation: direct_row
+- control_id: CIS-16.4
+  common_control_id: APP-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Third-party component inventory, monthly review
+    evaluation: direct_row
+- control_id: CIS-16.6
+  common_control_id: RSK-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Application vulnerability severity rating system
+    evaluation: direct_row
+- control_id: CIS-16.7
+  common_control_id: AST-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Hardening templates for application infrastructure
+    evaluation: direct_row
+- control_id: CIS-16.8
+  common_control_id: APP-13
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-16.9
+  common_control_id: PPL-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Developer application-security/secure-coding training
+    evaluation: direct_row
+- control_id: CIS-16.11
+  common_control_id: APP-21
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-16.12
+  common_control_id: APP-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Code-level security checks
+    evaluation: direct_row
+- control_id: CIS-16.13
+  common_control_id: END-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Application penetration testing at least yearly
+    evaluation: direct_row
+- control_id: CIS-17.8
+  common_control_id: INC-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: CIS-17.9
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Incident thresholds established/maintained
+    evaluation: direct_row
+- control_id: CIS-18.1
+  common_control_id: END-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Formal penetration-testing programme
+    evaluation: direct_row
+- control_id: CIS-18.2
+  common_control_id: END-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: External tests at least yearly
+    evaluation: direct_row
+- control_id: CIS-18.5
+  common_control_id: END-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Internal tests at least yearly
+    evaluation: direct_row

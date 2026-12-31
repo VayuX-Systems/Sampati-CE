@@ -2995,3 +2995,309 @@ mappings:
       Cyber security incident response plan enacted following identification of an incident. Passing the
       common control alone gives partial credit; this requirement''s own evidence must also pass.'
     evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-02
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Vulnerability scanner uses up-to-date vulnerability database
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-05
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-06
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within two weeks if non-critical/no exploit
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-07
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office/browsers/email/PDF/security products patched within two weeks
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-08
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported online services removed
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-09
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported office/browsers/email/PDF/Flash/security products removed
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-02
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Vulnerability scanner uses up-to-date vulnerability database
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-06
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-07
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within two weeks if non-critical/no exploit
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-08
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office/browsers/email/PDF/security products patched within two weeks
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-09
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Other applications patched within one month
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-10
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported online services removed
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-11
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported office/browsers/email/PDF/Flash/security products removed
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-02
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Vulnerability scanner uses up-to-date vulnerability database
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-06
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-07
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Online services patched/mitigated within two weeks if non-critical/no exploit
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-08
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office/browsers/email/PDF/security products patched within 48h if critical/exploit
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-09
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office/browsers/email/PDF/security products patched within two weeks
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-10
+  common_control_id: END-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Other applications patched within one month
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-11
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported online services removed
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-12
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported office/browsers/email/PDF/Flash/security products removed
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-13
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Unsupported other applications removed
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-MICROSOFT-OFFICE-MACROS-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros disabled without demonstrated business requirement
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-MICROSOFT-OFFICE-MACROS-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros in internet-origin files blocked
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros disabled without demonstrated business requirement
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros in internet-origin files blocked
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-04
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros blocked from Win32 API calls
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros disabled without demonstrated business requirement
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Only sandboxed/Trusted Location/trusted-signed macros execute
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-05
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Untrusted-signed macros cannot be enabled via Message Bar/Backstage
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-06
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Non-V3-signed macros cannot be enabled via Message Bar/Backstage
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-07
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office trusted publishers list validated at least annually
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-08
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros in internet-origin files blocked
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-10
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Office macros blocked from Win32 API calls
+    evaluation: direct_row

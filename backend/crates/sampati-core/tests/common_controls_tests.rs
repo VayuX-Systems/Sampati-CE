@@ -34,13 +34,13 @@ const EIGHT_PACKS: [&str; 8] = [
 fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
     let controls = builtin_common_controls();
     validate(&controls).unwrap();
-    // 125 controls with at least one mapped CE requirement, plus DAT-02
+    // 210 controls with at least one mapped CE requirement, plus DAT-02
     // (encryption in transit) which ships as a definition with no CE row
     // mapped yet so the legacy CC-05 alias resolves.
-    assert_eq!(controls.len(), 126);
+    assert_eq!(controls.len(), 211);
     let counts = counts(&controls);
-    assert_eq!(counts.unique_controls, 126);
-    assert_eq!(counts.total_mappings, 605);
+    assert_eq!(counts.unique_controls, 211);
+    assert_eq!(counts.total_mappings, 985);
     for pack in EIGHT_PACKS {
         assert!(
             counts.mappings_per_framework.contains_key(pack),
@@ -58,18 +58,18 @@ fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
             // Draft honesty: nothing claims expert review yet.
             assert_eq!(mapping.review_status, "draft");
-            assert!(matches!(mapping.confidence.as_str(), "high" | "medium"));
+            assert!(matches!(mapping.confidence.as_str(), "high" | "medium" | "low"));
             if mapping.mapping_type == MappingType::Superset {
                 assert!(mapping.delta.is_some(), "{}", mapping.control_id);
             }
         }
     }
-    // Conservative generation rule: high-confidence manual rows inherit,
-    // automated rows need their own evidence as a delta, medium-confidence
-    // automated rows are informational only.
-    assert_eq!(by_type["equivalent"], 75);
-    assert_eq!(by_type["superset"], 459);
-    assert_eq!(by_type["related"], 71);
+    // Conservative mapping rule: equivalent only where the obligation is
+    // genuinely the same, narrower rows are superset with a delta, loosely
+    // related rows are informational only and never auto-pass.
+    assert_eq!(by_type["equivalent"], 118);
+    assert_eq!(by_type["superset"], 789);
+    assert_eq!(by_type["related"], 78);
 
     let dat02 = controls.iter().find(|c| c.id == "DAT-02").unwrap();
     assert!(dat02.mappings.is_empty());
@@ -91,8 +91,8 @@ fn legacy_aliases_resolve_and_bundle_validates_against_schemas() {
 
     let bundle = load_bundle().unwrap();
     validate_bundle(&bundle).unwrap();
-    assert_eq!(bundle.definitions.len(), 126);
-    assert_eq!(bundle.mappings.len(), 605);
+    assert_eq!(bundle.definitions.len(), 211);
+    assert_eq!(bundle.mappings.len(), 985);
     // Sample definitions/mappings validate against the shipped JSON schemas.
     let def = serde_json::to_value(&bundle.definitions[0]).unwrap();
     validate_common_control(&def).unwrap();

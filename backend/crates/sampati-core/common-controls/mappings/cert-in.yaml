@@ -189,3 +189,281 @@ mappings:
       also reported for fraud response. Passing the common control alone gives partial credit; this requirement''s
       own evidence must also pass.'
     evaluation: direct_row
+- control_id: CERTIN-02
+  common_control_id: NET-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: NTP synchronisation to traceable sources, drift monitored and alerted
+    evaluation: direct_row
+- control_id: CERTIN-04
+  common_control_id: INC-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: CERT-In reporting channels documented, current, reachable out of hours and tested
+    evaluation: direct_row
+- control_id: CERTIN-05
+  common_control_id: INC-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: incident awareness/notice time recorded to evidence six-hour clock
+    evaluation: direct_row
+- control_id: CERTIN-08
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: server/network/identity attacks six-hour reportable to CERT-In
+    evaluation: direct_row
+- control_id: CERTIN-09
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: DoS/DDoS and critical-infrastructure/SCADA/OT/wireless attacks six-hour reportable
+    evaluation: direct_row
+- control_id: CERTIN-10
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: application attacks, data breach and data leak six-hour reportable
+    evaluation: direct_row
+- control_id: CERTIN-11
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: IoT, digital-payment and cloud attacks/incidents six-hour reportable
+    evaluation: direct_row
+- control_id: CERTIN-12
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: emerging-technology attacks (big data, blockchain, robotics, drones, AI/ML) six-hour
+      reportable
+    evaluation: direct_row
+- control_id: CERTIN-13
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: malicious/fake mobile apps and social-media compromise six-hour reportable
+    evaluation: direct_row
+- control_id: CERTIN-14
+  common_control_id: INC-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Point of Contact designated to CERT-In in Annexure II format
+    evaluation: direct_row
+- control_id: CERTIN-15
+  common_control_id: INC-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Point of Contact details kept current and reachable for urgent orders
+    evaluation: direct_row
+- control_id: CERTIN-16
+  common_control_id: GOV-20
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: CERT-In orders/directions actioned within directed timeframe
+    evaluation: direct_row
+- control_id: CERTIN-17
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: logging enabled on all ICT systems incl. applications
+    evaluation: direct_row
+- control_id: CERTIN-19
+  common_control_id: DAT-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: logs maintained within Indian jurisdiction / producible arrangement documented
+    evaluation: direct_row
+- control_id: CERTIN-20
+  common_control_id: GOV-20
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: logs producible to CERT-In on incident report or order
+    evaluation: direct_row
+- control_id: CERTIN-22
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: validated subscriber names/addresses recorded by covered providers
+    evaluation: direct_row
+- control_id: CERTIN-24
+  common_control_id: SEC-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'subscriber registration metadata: email, IP, timestamp, purpose, contacts, ownership
+      pattern'
+    evaluation: direct_row
+- control_id: CERTIN-27
+  common_control_id: SEC-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: virtual-asset transaction records reconstructable for five years
+    evaluation: direct_row
+- control_id: CERTIN-29
+  common_control_id: INC-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: six-hour reporting rehearsed out of hours incl. nights/weekends
+    evaluation: direct_row
+- control_id: CERTIN-30
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: initial six-hour report followed by complete information as available
+    evaluation: direct_row
+- control_id: CERTIN-32
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: prescribed reporting format and channels used correctly
+    evaluation: direct_row
+- control_id: CERTIN-33
+  common_control_id: INC-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: PoC details in Annexure II format, updated on change, empowered to coordinate
+    evaluation: direct_row
+- control_id: CERTIN-37
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Annexure I incident taxonomy mapped to detection/triage/reporting triggers, gaps risk-accepted
+    evaluation: direct_row
+- control_id: CERTIN-38
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: incident report contains prescribed particulars and updates
+    evaluation: direct_row
+- control_id: CERTIN-41
+  common_control_id: VEN-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: SaaS/cloud contracts secure log enablement, India retention and timely production
+    evaluation: direct_row
+- control_id: CERTIN-42
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: subscriber validation method documented, auditable, evidence retained
+    evaluation: direct_row
+- control_id: CERTIN-44
+  common_control_id: SEC-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: virtual-asset KYC/transaction identifiers and reconstruction data retained
+    evaluation: direct_row
+- control_id: CERTIN-46
+  common_control_id: GOV-20
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: directions/information calls legally reviewed, answered completely, tracked to closure
+    evaluation: direct_row
+- control_id: CERTIN-47
+  common_control_id: INC-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: PoC/alternate senior, reachable, authorised out of hours, contacts tested
+    evaluation: direct_row
+- control_id: CERTIN-48
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: advisories distinguished from mandatory Directions/orders and tracked accordingly
+    evaluation: direct_row
+- control_id: CERTIN-50
+  common_control_id: APP-20
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: semantic-mapping-round2

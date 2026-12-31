@@ -120,6 +120,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: APP-05
+  title: SAST / static analysis
+  category: application-sdlc
+  description: 'Draft common control: SAST / static analysis. One implementation and one evidence set
+    should satisfy every framework requirement mapped to APP-05 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - change_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: SAST / static analysis. One upload here is reused for every mapped
+      framework requirement; where a mapping shows a framework-specific extra, that requirement''s own
+      evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: APP-07
   title: Dependency / SCA and SBOM
   category: application-sdlc
@@ -171,6 +197,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: APP-13
+  title: Segregation of dev/test/prod environments
+  category: application-sdlc
+  description: 'Draft common control: Segregation of dev/test/prod environments. One implementation and
+    one evidence set should satisfy every framework requirement mapped to APP-13 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - change_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Segregation of dev/test/prod environments. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -226,6 +278,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: APP-21
+  title: Product security / secure-by-design for products
+  category: application-sdlc
+  description: 'Draft common control: Product security / secure-by-design for products. One implementation
+    and one evidence set should satisfy every framework requirement mapped to APP-21 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - change_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Product security / secure-by-design for products. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: APP-22
   title: Update / patch mechanism for products
   category: application-sdlc
@@ -248,6 +326,58 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: ciso
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: ASR-01
+  title: Control testing / assessment procedures
+  category: assurance
+  description: 'Draft common control: Control testing / assessment procedures. One implementation and
+    one evidence set should satisfy every framework requirement mapped to ASR-01 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - audit_report
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Control testing / assessment procedures. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: ASR-07
+  title: Baseline tailoring / scoping guidance
+  category: assurance
+  description: 'Draft common control: Baseline tailoring / scoping guidance. One implementation and one
+    evidence set should satisfy every framework requirement mapped to ASR-07 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - audit_report
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Baseline tailoring / scoping guidance. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -469,6 +599,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: AST-12
+  title: Information asset handling rules
+  category: assets
+  description: 'Draft common control: Information asset handling rules. One implementation and one evidence
+    set should satisfy every framework requirement mapped to AST-12 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - asset_inventory
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Information asset handling rules. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: DAT-01
   title: Encryption at rest
   category: data-protection
@@ -516,6 +672,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: DAT-04
+  title: Cryptography policy / approved algorithms
+  category: data-protection
+  description: 'Draft common control: Cryptography policy / approved algorithms. One implementation and
+    one evidence set should satisfy every framework requirement mapped to DAT-04 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Cryptography policy / approved algorithms. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -684,6 +866,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: DAT-11
+  title: Data localisation / residency
+  category: data-protection
+  description: 'Draft common control: Data localisation / residency. One implementation and one evidence
+    set should satisfy every framework requirement mapped to DAT-11 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Data localisation / residency. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: DAT-12
   title: Cross-border transfer safeguards
   category: data-protection
@@ -737,6 +945,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: DAT-14
+  title: Media handling / secure destruction
+  category: data-protection
+  description: 'Draft common control: Media handling / secure destruction. One implementation and one
+    evidence set should satisfy every framework requirement mapped to DAT-14 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Media handling / secure destruction. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: DAT-19
   title: Information transfer procedures
   category: data-protection
@@ -759,6 +993,84 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: data_owner
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: DAT-21
+  title: Appropriate technical and organisational security measures (security of processing)
+  category: data-protection
+  description: 'Draft common control: Appropriate technical and organisational security measures (security
+    of processing). One implementation and one evidence set should satisfy every framework requirement
+    mapped to DAT-21 where the mapping type allows inheritance; framework-specific extras stay on the
+    mapping as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Appropriate technical and organisational security measures (security
+      of processing). One upload here is reused for every mapped framework requirement; where a mapping
+      shows a framework-specific extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: DAT-23
+  title: Data management process (sensitivity, ownership, handling, retention, disposal)
+  category: data-protection
+  description: 'Draft common control: Data management process (sensitivity, ownership, handling, retention,
+    disposal). One implementation and one evidence set should satisfy every framework requirement mapped
+    to DAT-23 where the mapping type allows inheritance; framework-specific extras stay on the mapping
+    as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Data management process (sensitivity, ownership, handling, retention,
+      disposal). One upload here is reused for every mapped framework requirement; where a mapping shows
+      a framework-specific extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: DAT-24
+  title: Data-in-use protection
+  category: data-protection
+  description: 'Draft common control: Data-in-use protection. One implementation and one evidence set
+    should satisfy every framework requirement mapped to DAT-24 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Data-in-use protection. One upload here is reused for every mapped
+      framework requirement; where a mapping shows a framework-specific extra, that requirement''s own
+      evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -812,6 +1124,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-03
+  title: Patch management — applications
+  category: endpoint-platform
+  description: 'Draft common control: Patch management — applications. One implementation and one evidence
+    set should satisfy every framework requirement mapped to END-03 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Patch management — applications. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -944,6 +1282,109 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: END-09
+  title: Mobile device management (MDM/BYOD)
+  category: endpoint-platform
+  description: 'Draft common control: Mobile device management (MDM/BYOD). One implementation and one
+    evidence set should satisfy every framework requirement mapped to END-09 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Mobile device management (MDM/BYOD). One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-10
+  title: Full-disk / endpoint encryption
+  category: endpoint-platform
+  description: 'Draft common control: Full-disk / endpoint encryption. One implementation and one evidence
+    set should satisfy every framework requirement mapped to END-10 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Full-disk / endpoint encryption. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-11
+  title: Host firewall enabled
+  category: endpoint-platform
+  description: 'Draft common control: Host firewall enabled. One implementation and one evidence set should
+    satisfy every framework requirement mapped to END-11 where the mapping type allows inheritance; framework-specific
+    extras stay on the mapping as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Host firewall enabled. One upload here is reused for every mapped
+      framework requirement; where a mapping shows a framework-specific extra, that requirement''s own
+      evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-13
+  title: End-of-life / unsupported software removal
+  category: endpoint-platform
+  description: 'Draft common control: End-of-life / unsupported software removal. One implementation and
+    one evidence set should satisfy every framework requirement mapped to END-13 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: End-of-life / unsupported software removal. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: END-16
   title: Data loss prevention (DLP)
   category: endpoint-platform
@@ -967,6 +1408,84 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: security_engineer
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-17
+  title: Endpoint configuration compliance checks
+  category: endpoint-platform
+  description: 'Draft common control: Endpoint configuration compliance checks. One implementation and
+    one evidence set should satisfy every framework requirement mapped to END-17 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Endpoint configuration compliance checks. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-19
+  title: Privileged workstation / PAW
+  category: endpoint-platform
+  description: 'Draft common control: Privileged workstation / PAW. One implementation and one evidence
+    set should satisfy every framework requirement mapped to END-19 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Privileged workstation / PAW. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: END-26
+  title: Exploit-mitigation features enabled on systems
+  category: endpoint-platform
+  description: 'Draft common control: Exploit-mitigation features enabled on systems. One implementation
+    and one evidence set should satisfy every framework requirement mapped to END-26 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - configuration_export
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Exploit-mitigation features enabled on systems. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1078,6 +1597,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-05
+  title: Policy review and update cycle
+  category: governance
+  description: 'Draft common control: Policy review and update cycle. One implementation and one evidence
+    set should satisfy every framework requirement mapped to GOV-05 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Policy review and update cycle. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1267,6 +1812,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: GOV-13
+  title: External / independent audit and attestation
+  category: governance
+  description: 'Draft common control: External / independent audit and attestation. One implementation
+    and one evidence set should satisfy every framework requirement mapped to GOV-13 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: External / independent audit and attestation. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: GOV-14
   title: Corrective action and continual improvement
   category: governance
@@ -1425,6 +1996,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: GOV-20
+  title: Regulator reporting and filings
+  category: governance
+  description: 'Draft common control: Regulator reporting and filings. One implementation and one evidence
+    set should satisfy every framework requirement mapped to GOV-20 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Regulator reporting and filings. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: GOV-22
   title: Code of conduct / ethics
   category: governance
@@ -1476,6 +2073,188 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: GOV-25
+  title: Control framework / internal control over reporting
+  category: governance
+  description: 'Draft common control: Control framework / internal control over reporting. One implementation
+    and one evidence set should satisfy every framework requirement mapped to GOV-25 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Control framework / internal control over reporting. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-28
+  title: Codes of conduct and certification adherence
+  category: governance
+  description: 'Draft common control: Codes of conduct and certification adherence. One implementation
+    and one evidence set should satisfy every framework requirement mapped to GOV-28 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Codes of conduct and certification adherence. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-29
+  title: Contact with authorities and security communities
+  category: governance
+  description: 'Draft common control: Contact with authorities and security communities. One implementation
+    and one evidence set should satisfy every framework requirement mapped to GOV-29 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Contact with authorities and security communities. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-37
+  title: Intellectual property rights protection
+  category: governance
+  description: 'Draft common control: Intellectual property rights protection. One implementation and
+    one evidence set should satisfy every framework requirement mapped to GOV-37 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Intellectual property rights protection. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-38
+  title: Internal and external communication of responsibilities and commitments
+  category: governance
+  description: 'Draft common control: Internal and external communication of responsibilities and commitments.
+    One implementation and one evidence set should satisfy every framework requirement mapped to GOV-38
+    where the mapping type allows inheritance; framework-specific extras stay on the mapping as a delta,
+    not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Internal and external communication of responsibilities and commitments.
+      One upload here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-40
+  title: Management system change planning
+  category: governance
+  description: 'Draft common control: Management system change planning. One implementation and one evidence
+    set should satisfy every framework requirement mapped to GOV-40 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Management system change planning. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: GOV-43
+  title: Regulatory liability, fines and compensation exposure management
+  category: governance
+  description: 'Draft common control: Regulatory liability, fines and compensation exposure management.
+    One implementation and one evidence set should satisfy every framework requirement mapped to GOV-43
+    where the mapping type allows inheritance; framework-specific extras stay on the mapping as a delta,
+    not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - policy_document
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Regulatory liability, fines and compensation exposure management.
+      One upload here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: IAM-01
   title: Account management lifecycle
   category: identity-access
@@ -1499,6 +2278,84 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: it_admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-02
+  title: Joiner provisioning and approval
+  category: identity-access
+  description: 'Draft common control: Joiner provisioning and approval. One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-02 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Joiner provisioning and approval. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-03
+  title: Leaver deprovisioning / access revocation
+  category: identity-access
+  description: 'Draft common control: Leaver deprovisioning / access revocation. One implementation and
+    one evidence set should satisfy every framework requirement mapped to IAM-03 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Leaver deprovisioning / access revocation. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-04
+  title: Least privilege enforcement
+  category: identity-access
+  description: 'Draft common control: Least privilege enforcement. One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-04 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Least privilege enforcement. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1552,6 +2409,162 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-09
+  title: Password policy and strength
+  category: identity-access
+  description: 'Draft common control: Password policy and strength. One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-09 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Password policy and strength. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-11
+  title: Service / system accounts managed
+  category: identity-access
+  description: 'Draft common control: Service / system accounts managed. One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-11 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Service / system accounts managed. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-12
+  title: Dormant / inactive account removal
+  category: identity-access
+  description: 'Draft common control: Dormant / inactive account removal. One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-12 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Dormant / inactive account removal. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-13
+  title: Session timeout / lockout
+  category: identity-access
+  description: 'Draft common control: Session timeout / lockout. One implementation and one evidence set
+    should satisfy every framework requirement mapped to IAM-13 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Session timeout / lockout. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-14
+  title: Remote access control (VPN/ZTNA)
+  category: identity-access
+  description: 'Draft common control: Remote access control (VPN/ZTNA). One implementation and one evidence
+    set should satisfy every framework requirement mapped to IAM-14 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Remote access control (VPN/ZTNA). One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-15
+  title: Single sign-on / federated identity
+  category: identity-access
+  description: 'Draft common control: Single sign-on / federated identity. One implementation and one
+    evidence set should satisfy every framework requirement mapped to IAM-15 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Single sign-on / federated identity. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1610,6 +2623,110 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: IAM-19
+  title: Authentication mechanism strength / MFA alternatives
+  category: identity-access
+  description: 'Draft common control: Authentication mechanism strength / MFA alternatives. One implementation
+    and one evidence set should satisfy every framework requirement mapped to IAM-19 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Authentication mechanism strength / MFA alternatives. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-20
+  title: Access to production data restricted
+  category: identity-access
+  description: 'Draft common control: Access to production data restricted. One implementation and one
+    evidence set should satisfy every framework requirement mapped to IAM-20 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Access to production data restricted. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-21
+  title: Segregated admin accounts (separate from daily use)
+  category: identity-access
+  description: 'Draft common control: Segregated admin accounts (separate from daily use). One implementation
+    and one evidence set should satisfy every framework requirement mapped to IAM-21 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Segregated admin accounts (separate from daily use). One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: IAM-25
+  title: Authentication and authorisation system inventory
+  category: identity-access
+  description: 'Draft common control: Authentication and authorisation system inventory. One implementation
+    and one evidence set should satisfy every framework requirement mapped to IAM-25 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - access_review_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Authentication and authorisation system inventory. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: INC-01
   title: Incident response plan defined
   category: incident
@@ -1640,6 +2757,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: INC-02
+  title: Incident detection and triage process
+  category: incident
+  description: 'Draft common control: Incident detection and triage process. One implementation and one
+    evidence set should satisfy every framework requirement mapped to INC-02 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Incident detection and triage process. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: INC-03
   title: Breach notification to regulator within deadline
   category: incident
@@ -1664,6 +2807,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: INC-04
+  title: Breach notification to affected individuals
+  category: incident
+  description: 'Draft common control: Breach notification to affected individuals. One implementation
+    and one evidence set should satisfy every framework requirement mapped to INC-04 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Breach notification to affected individuals. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1719,6 +2888,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: INC-07
+  title: Incident response testing / exercises
+  category: incident
+  description: 'Draft common control: Incident response testing / exercises. One implementation and one
+    evidence set should satisfy every framework requirement mapped to INC-07 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Incident response testing / exercises. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: INC-08
   title: Post-incident review / lessons learned
   category: incident
@@ -1747,6 +2942,110 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: INC-09
+  title: Escalation and on-call arrangements
+  category: incident
+  description: 'Draft common control: Escalation and on-call arrangements. One implementation and one
+    evidence set should satisfy every framework requirement mapped to INC-09 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Escalation and on-call arrangements. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: INC-10
+  title: Malware incident containment
+  category: incident
+  description: 'Draft common control: Malware incident containment. One implementation and one evidence
+    set should satisfy every framework requirement mapped to INC-10 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Malware incident containment. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: INC-12
+  title: Crisis communication plan
+  category: incident
+  description: 'Draft common control: Crisis communication plan. One implementation and one evidence set
+    should satisfy every framework requirement mapped to INC-12 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Crisis communication plan. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: INC-13
+  title: Law-enforcement / CERT liaison
+  category: incident
+  description: 'Draft common control: Law-enforcement / CERT liaison. One implementation and one evidence
+    set should satisfy every framework requirement mapped to INC-13 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - incident_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Law-enforcement / CERT liaison. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: LOG-01
   title: Audit log generation / coverage
   category: logging-monitoring
@@ -1770,6 +3069,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: soc_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: LOG-02
+  title: Centralised log collection (SIEM)
+  category: logging-monitoring
+  description: 'Draft common control: Centralised log collection (SIEM). One implementation and one evidence
+    set should satisfy every framework requirement mapped to LOG-02 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - log_sample
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Centralised log collection (SIEM). One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1827,6 +3152,31 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: LOG-05
+  title: Log review / alerting
+  category: logging-monitoring
+  description: 'Draft common control: Log review / alerting. One implementation and one evidence set should
+    satisfy every framework requirement mapped to LOG-05 where the mapping type allows inheritance; framework-specific
+    extras stay on the mapping as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - log_sample
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Log review / alerting. One upload here is reused for every mapped
+      framework requirement; where a mapping shows a framework-specific extra, that requirement''s own
+      evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: LOG-06
   title: Security monitoring / SOC operations
   category: logging-monitoring
@@ -1853,6 +3203,84 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: LOG-07
+  title: Anomaly / behaviour analytics (UEBA)
+  category: logging-monitoring
+  description: 'Draft common control: Anomaly / behaviour analytics (UEBA). One implementation and one
+    evidence set should satisfy every framework requirement mapped to LOG-07 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - log_sample
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Anomaly / behaviour analytics (UEBA). One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: LOG-09
+  title: Monitoring of third-party / vendor access
+  category: logging-monitoring
+  description: 'Draft common control: Monitoring of third-party / vendor access. One implementation and
+    one evidence set should satisfy every framework requirement mapped to LOG-09 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - log_sample
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Monitoring of third-party / vendor access. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: NET-02
+  title: Network segmentation / micro-segmentation
+  category: network
+  description: 'Draft common control: Network segmentation / micro-segmentation. One implementation and
+    one evidence set should satisfy every framework requirement mapped to NET-02 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - network_diagram
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Network segmentation / micro-segmentation. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -1936,6 +3364,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: NET-07
+  title: Email security (SPF/DKIM/DMARC, anti-phishing gateway)
+  category: network
+  description: 'Draft common control: Email security (SPF/DKIM/DMARC, anti-phishing gateway). One implementation
+    and one evidence set should satisfy every framework requirement mapped to NET-07 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - network_diagram
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Email security (SPF/DKIM/DMARC, anti-phishing gateway). One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: NET-08
   title: Web filtering / proxy
   category: network
@@ -1958,6 +3412,58 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: network_admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: NET-10
+  title: Network device hardening / management plane
+  category: network
+  description: 'Draft common control: Network device hardening / management plane. One implementation
+    and one evidence set should satisfy every framework requirement mapped to NET-10 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - network_diagram
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Network device hardening / management plane. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: NET-11
+  title: Port / protocol / service restriction
+  category: network
+  description: 'Draft common control: Port / protocol / service restriction. One implementation and one
+    evidence set should satisfy every framework requirement mapped to NET-11 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - network_diagram
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Port / protocol / service restriction. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -2061,6 +3567,31 @@ common_controls:
     - png
     review_interval_days: 365
   owner_role_hint: facilities
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PHY-03
+  title: CCTV / surveillance
+  category: physical
+  description: 'Draft common control: CCTV / surveillance. One implementation and one evidence set should
+    satisfy every framework requirement mapped to PHY-03 where the mapping type allows inheritance; framework-specific
+    extras stay on the mapping as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - inspection_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: CCTV / surveillance. One upload here is reused for every mapped
+      framework requirement; where a mapping shows a framework-specific extra, that requirement''s own
+      evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -2235,6 +3766,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: PPL-03
+  title: Role-based / privileged user training
+  category: people
+  description: 'Draft common control: Role-based / privileged user training. One implementation and one
+    evidence set should satisfy every framework requirement mapped to PPL-03 where the mapping type allows
+    inheritance; framework-specific extras stay on the mapping as a delta, not as separate user tasks.
+    Expert review is pending.'
+  evidence_types:
+  - training_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Role-based / privileged user training. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: PPL-05
   title: Background verification / screening
   category: people
@@ -2286,6 +3843,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: PPL-07
+  title: Onboarding / induction security briefing
+  category: people
+  description: 'Draft common control: Onboarding / induction security briefing. One implementation and
+    one evidence set should satisfy every framework requirement mapped to PPL-07 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - training_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Onboarding / induction security briefing. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: PPL-08
   title: Disciplinary process for policy violations
   category: people
@@ -2333,6 +3916,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: it_admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PPL-15
+  title: Workforce skills, competency and staffing management
+  category: people
+  description: 'Draft common control: Workforce skills, competency and staffing management. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PPL-15 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - training_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Workforce skills, competency and staffing management. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -2676,6 +4285,110 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: PRI-15
+  title: Sensitive data explicit consent / conditions
+  category: privacy
+  description: 'Draft common control: Sensitive data explicit consent / conditions. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-15 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Sensitive data explicit consent / conditions. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-16
+  title: Processor obligations (act only on instructions)
+  category: privacy
+  description: 'Draft common control: Processor obligations (act only on instructions). One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-16 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Processor obligations (act only on instructions). One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-17
+  title: Controller obligations / accountability
+  category: privacy
+  description: 'Draft common control: Controller obligations / accountability. One implementation and
+    one evidence set should satisfy every framework requirement mapped to PRI-17 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Controller obligations / accountability. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-18
+  title: Joint controller / shared responsibility arrangements
+  category: privacy
+  description: 'Draft common control: Joint controller / shared responsibility arrangements. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-18 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Joint controller / shared responsibility arrangements. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: PRI-19
   title: Data protection by design and default
   category: privacy
@@ -2804,6 +4517,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: PRI-26
+  title: Employee / HR data privacy
+  category: privacy
+  description: 'Draft common control: Employee / HR data privacy. One implementation and one evidence
+    set should satisfy every framework requirement mapped to PRI-26 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Employee / HR data privacy. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: PRI-27
   title: Health data safeguards
   category: privacy
@@ -2857,6 +4596,58 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: PRI-32
+  title: Government / lawful access requests handling
+  category: privacy
+  description: 'Draft common control: Government / lawful access requests handling. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-32 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Government / lawful access requests handling. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-33
+  title: Rights request timelines and identity verification
+  category: privacy
+  description: 'Draft common control: Rights request timelines and identity verification. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-33 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Rights request timelines and identity verification. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: PRI-34
   title: Appeal of rights-request denial
   category: privacy
@@ -2880,6 +4671,110 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-40
+  title: Data protection officer appointment, independence and tasks
+  category: privacy
+  description: 'Draft common control: Data protection officer appointment, independence and tasks. One
+    implementation and one evidence set should satisfy every framework requirement mapped to PRI-40 where
+    the mapping type allows inheritance; framework-specific extras stay on the mapping as a delta, not
+    as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Data protection officer appointment, independence and tasks. One
+      upload here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-47
+  title: Processing not requiring identification
+  category: privacy
+  description: 'Draft common control: Processing not requiring identification. One implementation and
+    one evidence set should satisfy every framework requirement mapped to PRI-47 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Processing not requiring identification. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-49
+  title: Statutory exemptions, derogations and rights restrictions applied narrowly
+  category: privacy
+  description: 'Draft common control: Statutory exemptions, derogations and rights restrictions applied
+    narrowly. One implementation and one evidence set should satisfy every framework requirement mapped
+    to PRI-49 where the mapping type allows inheritance; framework-specific extras stay on the mapping
+    as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Statutory exemptions, derogations and rights restrictions applied
+      narrowly. One upload here is reused for every mapped framework requirement; where a mapping shows
+      a framework-specific extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: PRI-51
+  title: Wrongful / unauthorised disclosure offence prevention
+  category: privacy
+  description: 'Draft common control: Wrongful / unauthorised disclosure offence prevention. One implementation
+    and one evidence set should satisfy every framework requirement mapped to PRI-51 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - privacy_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Wrongful / unauthorised disclosure offence prevention. One upload
+      here is reused for every mapped framework requirement; where a mapping shows a framework-specific
+      extra, that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -2963,6 +4858,31 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: RES-04
+  title: Restore testing
+  category: resilience
+  description: 'Draft common control: Restore testing. One implementation and one evidence set should
+    satisfy every framework requirement mapped to RES-04 where the mapping type allows inheritance; framework-specific
+    extras stay on the mapping as a delta, not as separate user tasks. Expert review is pending.'
+  evidence_types:
+  - test_report
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Restore testing. One upload here is reused for every mapped framework
+      requirement; where a mapping shows a framework-specific extra, that requirement''s own evidence
+      must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: RES-08
   title: Redundancy / high availability
   category: resilience
@@ -2989,6 +4909,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: RES-09
+  title: Capacity / resource planning
+  category: resilience
+  description: 'Draft common control: Capacity / resource planning. One implementation and one evidence
+    set should satisfy every framework requirement mapped to RES-09 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - test_report
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Capacity / resource planning. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: RES-12
   title: Utility / power resilience (UPS/generator)
   category: resilience
@@ -3011,6 +4957,32 @@ common_controls:
     - png
     review_interval_days: 365
   owner_role_hint: it_admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: RES-13
+  title: Operational resilience / ICT risk (DORA-style)
+  category: resilience
+  description: 'Draft common control: Operational resilience / ICT risk (DORA-style). One implementation
+    and one evidence set should satisfy every framework requirement mapped to RES-13 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - test_report
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Operational resilience / ICT risk (DORA-style). One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -3149,6 +5121,32 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: RSK-08
+  title: Vulnerability risk prioritisation
+  category: risk
+  description: 'Draft common control: Vulnerability risk prioritisation. One implementation and one evidence
+    set should satisfy every framework requirement mapped to RSK-08 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - risk_register
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Vulnerability risk prioritisation. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: RSK-09
   title: Fraud risk management
   category: risk
@@ -3171,6 +5169,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: ciso
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: RSK-10
+  title: Concentration / dependency risk
+  category: risk
+  description: 'Draft common control: Concentration / dependency risk. One implementation and one evidence
+    set should satisfy every framework requirement mapped to RSK-10 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - risk_register
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Concentration / dependency risk. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -3222,6 +5246,58 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: admin
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: SEC-08
+  title: Cyber audit by empanelled auditor
+  category: sector
+  description: 'Draft common control: Cyber audit by empanelled auditor. One implementation and one evidence
+    set should satisfy every framework requirement mapped to SEC-08 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - compliance_record
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Cyber audit by empanelled auditor. One upload here is reused for
+      every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: VEN-01
+  title: Vendor inventory / register
+  category: vendor
+  description: 'Draft common control: Vendor inventory / register. One implementation and one evidence
+    set should satisfy every framework requirement mapped to VEN-01 where the mapping type allows inheritance;
+    framework-specific extras stay on the mapping as a delta, not as separate user tasks. Expert review
+    is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Vendor inventory / register. One upload here is reused for every
+      mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft
@@ -3278,6 +5354,58 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: VEN-04
+  title: Vendor security requirements in contracts
+  category: vendor
+  description: 'Draft common control: Vendor security requirements in contracts. One implementation and
+    one evidence set should satisfy every framework requirement mapped to VEN-04 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Vendor security requirements in contracts. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: VEN-05
+  title: Ongoing vendor monitoring / reassessment
+  category: vendor
+  description: 'Draft common control: Ongoing vendor monitoring / reassessment. One implementation and
+    one evidence set should satisfy every framework requirement mapped to VEN-05 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Ongoing vendor monitoring / reassessment. One upload here is reused
+      for every mapped framework requirement; where a mapping shows a framework-specific extra, that requirement''s
+      own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: VEN-06
   title: Sub-processor management / notification
   category: vendor
@@ -3329,6 +5457,58 @@ common_controls:
   review_interval_days: 365
   version: 1
   status: draft
+- id: VEN-08
+  title: Exit strategy / data return on termination
+  category: vendor
+  description: 'Draft common control: Exit strategy / data return on termination. One implementation and
+    one evidence set should satisfy every framework requirement mapped to VEN-08 where the mapping type
+    allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate user
+    tasks. Expert review is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Exit strategy / data return on termination. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: VEN-10
+  title: Cloud service provider shared responsibility
+  category: vendor
+  description: 'Draft common control: Cloud service provider shared responsibility. One implementation
+    and one evidence set should satisfy every framework requirement mapped to VEN-10 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Cloud service provider shared responsibility. One upload here
+      is reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
+  review_interval_days: 365
+  version: 1
+  status: draft
 - id: VEN-11
   title: Software supply-chain integrity
   category: vendor
@@ -3351,6 +5531,32 @@ common_controls:
     - xlsx
     review_interval_days: 365
   owner_role_hint: vendor_manager
+  review_interval_days: 365
+  version: 1
+  status: draft
+- id: VEN-13
+  title: Concentration / critical vendor designation
+  category: vendor
+  description: 'Draft common control: Concentration / critical vendor designation. One implementation
+    and one evidence set should satisfy every framework requirement mapped to VEN-13 where the mapping
+    type allows inheritance; framework-specific extras stay on the mapping as a delta, not as separate
+    user tasks. Expert review is pending.'
+  evidence_types:
+  - vendor_assessment
+  test:
+    engine: manual
+    quantifier: all
+  manual_evidence:
+    guidance: 'Upload evidence showing: Concentration / critical vendor designation. One upload here is
+      reused for every mapped framework requirement; where a mapping shows a framework-specific extra,
+      that requirement''s own evidence must also pass.'
+    accepted_types:
+    - pdf
+    - png
+    - docx
+    - xlsx
+    review_interval_days: 365
+  owner_role_hint: compliance_lead
   review_interval_days: 365
   version: 1
   status: draft

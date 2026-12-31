@@ -188,3 +188,186 @@ mappings:
       assessment at sunset. Passing the common control alone gives partial credit; this requirement''s
       own evidence must also pass.'
     evaluation: direct_row
+- control_id: SPDI-05
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Collection only for lawful/necessary purpose
+    evaluation: direct_row
+- control_id: SPDI-06
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Provider informed at direct collection
+    evaluation: direct_row
+- control_id: SPDI-07
+  common_control_id: DAT-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+- control_id: SPDI-09
+  common_control_id: PRI-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Review/correction of provided information
+    evaluation: direct_row
+- control_id: SPDI-12
+  common_control_id: PRI-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Grievances resolved within one month
+    evaluation: direct_row
+- control_id: SPDI-14
+  common_control_id: PRI-32
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Government agency disclosures verified/recorded
+    evaluation: direct_row
+- control_id: SPDI-15
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Transfer only to equally protective recipient
+    evaluation: direct_row
+- control_id: SPDI-16
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Transfer necessity or consent established
+    evaluation: direct_row
+- control_id: SPDI-19
+  common_control_id: GOV-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: ISO 27001/approved code audited annually where relied on
+    evaluation: direct_row
+- control_id: SPDI-20
+  common_control_id: PRI-51
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Wrongful disclosure in breach
+      of lawful contract prevented. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: SPDI-22
+  common_control_id: SEC-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Security audit after significant upgrade/change
+    evaluation: direct_row
+- control_id: SPDI-26
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Consent by letter/fax/email/equivalent record
+    evaluation: direct_row
+- control_id: SPDI-27
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Collection information at point of collection
+    evaluation: direct_row
+- control_id: SPDI-28
+  common_control_id: PRI-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Review/correction verifies authenticity
+    evaluation: direct_row
+- control_id: SPDI-29
+  common_control_id: PRI-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Withdrawal consequences communicated before collection
+    evaluation: direct_row
+- control_id: SPDI-32
+  common_control_id: PRI-32
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Government disclosure limited to mandated purpose, verified
+    evaluation: direct_row
+- control_id: SPDI-34
+  common_control_id: GOV-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: Annual audit by government-approved agency where code relied on
+    evaluation: direct_row
+- control_id: SPDI-35
+  common_control_id: PRI-51
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Section 72A wrongful-disclosure
+      offence controls. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: SPDI-37
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'SPDI sunset pinpoint: s.43A omission 13 May 2027'
+    evaluation: direct_row
+- control_id: SPDI-39
+  common_control_id: PRI-49
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Public-domain information
+      exclusion narrowly applied. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row

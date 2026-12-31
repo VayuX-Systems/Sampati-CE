@@ -21,15 +21,16 @@ history keep working exactly as before.
 
 ## What ships
 
-- `backend/crates/sampati-core/common-controls/definitions.yaml` — 126 common
-  control definitions (125 with at least one mapped CE requirement, plus
+- `backend/crates/sampati-core/common-controls/definitions.yaml` — 211 common
+  control definitions (210 with at least one mapped CE requirement, plus
   DAT-02 encryption in transit, which has no CE row mapped yet). Each has
   a stable id (`IAM-07`, `PRI-02`, …), category, evidence types, a test,
   manual-evidence guidance, owner hint and review interval.
 - `backend/crates/sampati-core/common-controls/mappings/<pack>.yaml` — row-level
-  mappings for the eight bundled packs: 605 of 986 requirements mapped
-  (61.4%). The other 381 requirements are unmapped, stay visible, and
-  keep being evaluated directly.
+  mappings for the eight bundled packs: 985 of 986 requirements mapped
+  (99.9%). The one remaining requirement (GDPR-108, court suspension of
+  parallel proceedings) is procedural awareness, not an organisational
+  control, so it stays unmapped and keeps being evaluated directly.
 - Earlier built-in ids `CC-01` … `CC-28` resolve through the
   `legacy_aliases` table in the definitions file.
 
@@ -49,13 +50,14 @@ downgraded by an unknown/partial common control — direct evidence that
 the requirement itself passes is stronger than missing common-control
 evidence — but a failing common control still fails the requirement.
 
-The bundled mapping types are deliberately conservative, because the
-mappings are a keyword-clustering first pass (see below):
-high-confidence manual requirements are `equivalent` (75), automated
-requirements and medium-confidence manual ones are `superset` with the
-requirement's own evidence as the delta (459), and medium-confidence
-automated ones are `related` (71). Expert review can promote or demote
-any mapping; the data files are the place to do it.
+The bundled mapping types are deliberately conservative. Round 1 was a
+keyword-clustering first pass; round 2 mapped the remaining rows
+semantically, adding new common controls where no existing control fit
+rather than forcing a wrong mapping. `equivalent` (118) is used only
+where the obligation is genuinely the same, narrower framework rows are
+`superset` with the row-specific extra as the delta (789), and loosely
+related rows are `related` (78) and never auto-pass. Expert review can
+promote or demote any mapping; the data files are the place to do it.
 
 ## Evaluation flow
 
@@ -76,14 +78,14 @@ against a single requirement keep working.
 ## Honest counts
 
 Reports must distinguish **unique controls** from **framework
-mappings**: 125 common controls carrying 605 mappings is not "605
+mappings**: 210 common controls carrying 985 mappings is not "985
 controls". The API returns both, plus coverage (mapped vs total
 requirements) overall and per framework, and the tests verify they
 reconcile.
 
 ## Mapping confidence and review status
 
-Every mapping carries a confidence (`high` / `medium`) and a
+Every mapping carries a confidence (`high` / `medium` / `low`) and a
 `review_status`. **Independent expert review of these mappings is still
 pending**: every definition is `status: draft` and every mapping is
 `review_status: draft`. Until review lands, treat the layer as a
