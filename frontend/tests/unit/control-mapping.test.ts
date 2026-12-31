@@ -7,6 +7,7 @@ import {
   NO_REQUIREMENT,
   groupByRequirement,
   mappedFrameworks,
+  mappedFrameworksFromCoverage,
   requirementLabel,
   searchControls,
   summarizeMapping,
@@ -208,5 +209,22 @@ describe("requirementLabel", () => {
     const translated = "$& {requirement} fallback";
     assert.equal(requirementLabel(NO_REQUIREMENT, translated), translated);
     assert.equal(requirementLabel("data_inventory", translated), "Data inventory");
+  });
+});
+
+describe("mappedFrameworksFromCoverage", () => {
+  it("matches mappedFrameworks using server coverage instead of all controls", () => {
+    const groups = groupByRequirement(controls);
+    const coverage = groups.map((g) => ({
+      requirement: g.requirement,
+      control_count: g.controls.length,
+      frameworks: g.frameworks,
+    }));
+    for (const c of controls) {
+      assert.deepEqual(
+        mappedFrameworksFromCoverage(c, coverage),
+        mappedFrameworks(c, groups)
+      );
+    }
   });
 });

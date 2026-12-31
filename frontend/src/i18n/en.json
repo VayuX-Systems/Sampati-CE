@@ -63,6 +63,8 @@
     "noCandidates": "No candidate controls matched that excerpt.",
     "scoreLabel": "score",
     "noControls": "No compliance controls synced yet.",
+    "controlSearchLabel": "Search controls for manual evidence",
+    "controlSearchPlaceholder": "Search control ID or title...",
     "evidenceGuidance": "What evidence this control needs",
     "missingEvidence": "Missing",
     "evidenceProvider": "Provided by"
@@ -393,7 +395,12 @@
     "evidenceIdsLabel": "Evidence IDs:",
     "noEvidenceIds": "none",
     "normalizedPayload": "Normalized payload",
-    "initialStatus": "INITIAL: {status}"
+    "initialStatus": "INITIAL: {status}",
+    "sortLabel": "Sort findings",
+    "sortSeverity": "Severity (critical first)",
+    "sortLastSeen": "Last seen (newest first)",
+    "sortFirstSeen": "First seen (newest first)",
+    "sortControl": "Control ID"
   },
   "plugins": {
     "title": "Plugins",
@@ -600,7 +607,10 @@
     "uploadEvaluate": "Upload & evaluate",
     "noManual": "No manual evidence attestations recorded yet.",
     "expires": "Expires",
-    "downloadLabel": "Download {filename}"
+    "downloadLabel": "Download {filename}",
+    "searchLabel": "Search evidence",
+    "searchPlaceholder": "Search type, resource or plugin...",
+    "manualSearchPlaceholder": "Search title, control or document..."
   },
   "exports": {
     "title": "Exports",
@@ -843,5 +853,14 @@
     "attentionRequired": "Attention Required",
     "pass": "pass",
     "explanation": "Computed deterministically as share of controls with all checks passing."
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {totalPages}",
+    "showing": "Showing {from}–{to} of {total}",
+    "perPage": "Per page",
+    "perPageLabel": "Rows per page"
   }
 }

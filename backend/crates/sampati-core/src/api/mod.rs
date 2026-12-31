@@ -3,6 +3,7 @@ pub mod demo;
 pub mod error;
 pub mod middleware;
 pub mod openapi;
+pub mod pagination;
 pub mod routes;
 
 use std::sync::{Arc, RwLock};
@@ -253,6 +254,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             get(routes::overview::posture_history),
         )
         .route("/v1/controls", get(routes::overview::list_controls))
+        .route(
+            "/v1/controls/summary",
+            get(routes::overview::controls_summary),
+        )
         .route(
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
