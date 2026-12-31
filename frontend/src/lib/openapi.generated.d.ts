@@ -969,6 +969,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/controls/{control_id}/evidence-guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    control_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Evidence guidance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ControlEvidenceGuidance"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo": {
         parameters: {
             query?: never;
@@ -2827,6 +2865,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/setup/first-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type */
+        get: {
+            parameters: {
+                query?: {
+                    framework?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description First-evidence checklist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirstEvidenceChecklist"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/setup/local-collector/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Collected records and evaluation counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users": {
         parameters: {
             query?: never;
@@ -3219,6 +3329,7 @@ export interface components {
             citations: Record<string, never>[];
             control_id: string;
             description: string;
+            evidence_guidance?: components["schemas"]["ControlEvidenceGuidance"] | null;
             framework: string;
             framework_version: string;
             id: string;
@@ -3232,6 +3343,14 @@ export interface components {
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
             title: string;
+        };
+        ControlEvidenceGuidance: {
+            control_id: string;
+            framework: string;
+            missing: components["schemas"]["MissingEvidence"][];
+            /** @enum {string} */
+            mode: "manual" | "automated";
+            summary: string;
         };
         ControlsSummary: {
             controls_on_shared_requirements: number;
@@ -3338,6 +3457,23 @@ export interface components {
             evidence: components["schemas"]["EvidenceRecord"][];
             history: Record<string, never>[];
         };
+        FirstEvidenceChecklist: {
+            automated_controls: number;
+            enterprise_note: string;
+            framework: string | null;
+            manual_controls: number;
+            steps: {
+                action: string;
+                controls_affected: number;
+                done: boolean;
+                evidence_types: string[];
+                id: string;
+                /** @enum {string} */
+                route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+                title: string;
+            }[];
+            total_controls: number;
+        };
         FrameworkCount: {
             count: number;
             framework: string;
@@ -3431,6 +3567,15 @@ export interface components {
             requires_human_confirmation: boolean;
             retrieved_clauses: Record<string, never>[];
             suggestions: Record<string, never>[];
+        };
+        MissingEvidence: {
+            action: string;
+            evidence_type: string;
+            present: boolean;
+            provider: string;
+            required_fields: string[];
+            /** @enum {string} */
+            route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
         };
         NewApiKey: {
             expires_at?: string | null;

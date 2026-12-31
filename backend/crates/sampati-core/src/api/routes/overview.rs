@@ -13,11 +13,23 @@ use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
 use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
+use crate::core::first_evidence::{
+    ControlEvidenceGuidance, guidance_map, load_control_definitions, tenant_evidence_state,
+};
 use crate::core::posture::{
     FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
 };
 use crate::db::{AuditEventRow, ControlRow, parse_dt};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ControlOut {
+    #[serde(flatten)]
+    pub control: ControlRow,
+    /// Which evidence is missing for this control and what provides it
+    /// (issue #123). Unevaluated controls are unknown, never failing.
+    pub evidence_guidance: Option<ControlEvidenceGuidance>,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OverviewOut {
@@ -416,7 +428,7 @@ pub async fn list_controls(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<ControlsQuery>,
-) -> Result<(HeaderMap, Json<Vec<ControlRow>>), ApiError> {
+) -> Result<(HeaderMap, Json<Vec<ControlOut>>), ApiError> {
     let user = authenticate(&state, &headers)?;
     let page = resolve_page(q.limit, q.offset, q.page, q.per_page, MAX_LIMIT)?;
     let order_by = controls_order_by(q.sort.as_deref(), q.order.as_deref())?;
@@ -447,6 +459,20 @@ pub async fn list_controls(
         .map_err(|e| ApiError::internal(format!("Failed querying controls: {e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Control decode error: {e}")))?;
+    // Evidence guidance (#123) is attached to the returned page only;
+    // the payload stays one page even though guidance is derived from
+    // the tenant's evidence state.
+    let definitions = load_control_definitions(&conn, None).unwrap_or_default();
+    let (present, manual, _) =
+        tenant_evidence_state(&conn, &user.org_id, &user.entity_id).unwrap_or_default();
+    let guidance = guidance_map(&definitions, &present, &manual);
+    let rows = rows
+        .into_iter()
+        .map(|c| ControlOut {
+            evidence_guidance: guidance.get(&c.control_id).cloned(),
+            control: c,
+        })
+        .collect();
     Ok((page_headers(total, page), Json(rows)))
 }
 

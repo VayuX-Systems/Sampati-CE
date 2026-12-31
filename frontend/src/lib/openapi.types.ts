@@ -269,6 +269,42 @@ export interface ControlsSummary {
   controls_on_shared_requirements: number;
 }
 
+export interface MissingEvidence {
+  evidence_type: string;
+  present: boolean;
+  route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+  provider: string;
+  action: string;
+  required_fields: string[];
+}
+
+export interface ControlEvidenceGuidance {
+  control_id: string;
+  framework: string;
+  mode: string;
+  missing: MissingEvidence[];
+  summary: string;
+}
+
+export interface FirstEvidenceStep {
+  id: string;
+  title: string;
+  action: string;
+  route: MissingEvidence["route"];
+  evidence_types: string[];
+  controls_affected: number;
+  done: boolean;
+}
+
+export interface FirstEvidenceChecklist {
+  framework: string | null;
+  total_controls: number;
+  manual_controls: number;
+  automated_controls: number;
+  steps: FirstEvidenceStep[];
+  enterprise_note: string;
+}
+
 export interface Control {
   id: string;
   plugin_id: string;
@@ -286,6 +322,7 @@ export interface Control {
   citations: Array<{ source: string; clause: string; excerpt?: string; reviewed_by?: string; reviewed_at?: string }>;
   remediation: string;
   owner_role_hint: string;
+  evidence_guidance?: ControlEvidenceGuidance | null;
 }
 
 export interface EvidenceRecord {

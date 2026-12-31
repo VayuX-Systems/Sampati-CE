@@ -556,6 +556,16 @@
           "description": {
             "type": "string"
           },
+          "evidence_guidance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ControlEvidenceGuidance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "framework": {
             "type": "string"
           },
@@ -621,6 +631,40 @@
           "citations",
           "remediation",
           "owner_role_hint"
+        ],
+        "type": "object"
+      },
+      "ControlEvidenceGuidance": {
+        "properties": {
+          "control_id": {
+            "type": "string"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingEvidence"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "manual",
+              "automated"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_id",
+          "framework",
+          "mode",
+          "missing",
+          "summary"
         ],
         "type": "object"
       },
@@ -1095,6 +1139,84 @@
         ],
         "type": "object"
       },
+      "FirstEvidenceChecklist": {
+        "properties": {
+          "automated_controls": {
+            "type": "integer"
+          },
+          "enterprise_note": {
+            "type": "string"
+          },
+          "framework": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual_controls": {
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "controls_affected": {
+                  "type": "integer"
+                },
+                "done": {
+                  "type": "boolean"
+                },
+                "evidence_types": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "route": {
+                  "enum": [
+                    "bundled_local_collector",
+                    "connector",
+                    "manual_upload",
+                    "connector_or_manual"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "action",
+                "route",
+                "evidence_types",
+                "controls_affected",
+                "done"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_controls": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "framework",
+          "total_controls",
+          "manual_controls",
+          "automated_controls",
+          "steps",
+          "enterprise_note"
+        ],
+        "type": "object"
+      },
       "FrameworkCount": {
         "properties": {
           "count": {
@@ -1501,6 +1623,46 @@
           "suggestions",
           "retrieved_clauses",
           "pii_redacted_counts"
+        ],
+        "type": "object"
+      },
+      "MissingEvidence": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "evidence_type": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "required_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "route": {
+            "enum": [
+              "bundled_local_collector",
+              "connector",
+              "manual_upload",
+              "connector_or_manual"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_type",
+          "present",
+          "route",
+          "provider",
+          "action",
+          "required_fields"
         ],
         "type": "object"
       },
@@ -3089,6 +3251,33 @@
           }
         },
         "summary": "Get control by ID"
+      }
+    },
+    "/v1/controls/{control_id}/evidence-guidance": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlEvidenceGuidance"
+                }
+              }
+            },
+            "description": "Evidence guidance"
+          }
+        },
+        "summary": "Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing)"
       }
     },
     "/v1/demo": {
@@ -4708,6 +4897,43 @@
           }
         ],
         "summary": "Daily tenant posture history"
+      }
+    },
+    "/v1/setup/first-evidence": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstEvidenceChecklist"
+                }
+              }
+            },
+            "description": "First-evidence checklist"
+          }
+        },
+        "summary": "Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type"
+      }
+    },
+    "/v1/setup/local-collector/collect": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Collected records and evaluation counts"
+          }
+        },
+        "summary": "Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate"
       }
     },
     "/v1/users": {

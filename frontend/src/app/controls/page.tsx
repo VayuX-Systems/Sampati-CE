@@ -97,6 +97,29 @@ function ControlCard({
       </summary>
       <div className="space-y-4 border-t border-line bg-surface-muted p-5 text-xs">
         <p className="text-sm leading-relaxed text-primary">{c.description}</p>
+        {c.evidence_guidance && (
+          <div className="rounded-xl border border-line bg-card p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+              {t("controls.evidenceGuidance")}
+            </div>
+            <p className="mt-1 leading-relaxed text-muted">{c.evidence_guidance.summary}</p>
+            {c.evidence_guidance.missing.map((m) => (
+              <div key={m.evidence_type} className="mt-2 rounded-lg bg-surface-muted p-2.5">
+                <span className="font-mono font-bold text-primary">
+                  {t("controls.missingEvidence")}: {m.evidence_type}
+                </span>
+                <p className="mt-1 leading-relaxed text-muted">
+                  {t("controls.evidenceProvider")}: {m.provider}. {m.action}
+                </p>
+                {m.required_fields.length > 0 && (
+                  <p className="mt-1 font-mono text-[11px] text-muted">
+                    {m.required_fields.join(", ")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {mapped.length > 0 && (
           <div className="rounded-xl border border-accent-line/80 bg-card p-3">
             <div className="text-[11px] font-bold uppercase tracking-wider text-primary">

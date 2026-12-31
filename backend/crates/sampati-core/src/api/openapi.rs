@@ -146,6 +146,26 @@ fn paths_overview_and_plugins() -> Value {
             }
         },
 
+        "/v1/controls/{control_id}/evidence-guidance": {
+            "get": {
+                "summary": "Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing)",
+                "parameters": [{ "name": "control_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Evidence guidance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlEvidenceGuidance" } } } } }
+            }
+        },
+        "/v1/setup/first-evidence": {
+            "get": {
+                "summary": "Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type",
+                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "First-evidence checklist", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FirstEvidenceChecklist" } } } } }
+            }
+        },
+        "/v1/setup/local-collector/collect": {
+            "post": {
+                "summary": "Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate",
+                "responses": { "200": { "description": "Collected records and evaluation counts" } }
+            }
+        },
         "/v1/common-controls": {
             "get": {
                 "summary": "List common controls with status, coverage and posture",
@@ -783,7 +803,51 @@ fn schemas_plugins_and_findings() -> Value {
                 "manual_evidence": { "type": ["object", "null"] },
                 "citations": { "type": "array", "items": { "type": "object" } },
                 "remediation": { "type": "string" },
-                "owner_role_hint": { "type": "string" }
+                "owner_role_hint": { "type": "string" },
+                "evidence_guidance": { "anyOf": [{ "$ref": "#/components/schemas/ControlEvidenceGuidance" }, { "type": "null" }] }
+            }
+        },
+        "MissingEvidence": {
+            "type": "object",
+            "required": ["evidence_type", "present", "route", "provider", "action", "required_fields"],
+            "properties": {
+                "evidence_type": { "type": "string" },
+                "present": { "type": "boolean" },
+                "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                "provider": { "type": "string" },
+                "action": { "type": "string" },
+                "required_fields": { "type": "array", "items": { "type": "string" } }
+            }
+        },
+        "ControlEvidenceGuidance": {
+            "type": "object",
+            "required": ["control_id", "framework", "mode", "missing", "summary"],
+            "properties": {
+                "control_id": { "type": "string" },
+                "framework": { "type": "string" },
+                "mode": { "type": "string", "enum": ["manual", "automated"] },
+                "missing": { "type": "array", "items": { "$ref": "#/components/schemas/MissingEvidence" } },
+                "summary": { "type": "string" }
+            }
+        },
+        "FirstEvidenceChecklist": {
+            "type": "object",
+            "required": ["framework", "total_controls", "manual_controls", "automated_controls", "steps", "enterprise_note"],
+            "properties": {
+                "framework": { "type": ["string", "null"] },
+                "total_controls": { "type": "integer" },
+                "manual_controls": { "type": "integer" },
+                "automated_controls": { "type": "integer" },
+                "steps": { "type": "array", "items": { "type": "object", "required": ["id", "title", "action", "route", "evidence_types", "controls_affected", "done"], "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "action": { "type": "string" },
+                    "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                    "evidence_types": { "type": "array", "items": { "type": "string" } },
+                    "controls_affected": { "type": "integer" },
+                    "done": { "type": "boolean" }
+                } } },
+                "enterprise_note": { "type": "string" }
             }
         },
         "EvidenceRecord": {

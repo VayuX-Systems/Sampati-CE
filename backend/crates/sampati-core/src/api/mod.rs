@@ -262,6 +262,19 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
         )
+        .route(
+            "/v1/controls/{control_id}/evidence-guidance",
+            get(routes::setup::control_evidence_guidance),
+        )
+        // Guided first evidence: checklist + bundled local collector
+        .route(
+            "/v1/setup/first-evidence",
+            get(routes::setup::first_evidence_checklist),
+        )
+        .route(
+            "/v1/setup/local-collector/collect",
+            post(routes::setup::collect_local),
+        )
         // Common control layer
         .route(
             "/v1/common-controls",
