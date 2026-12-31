@@ -145,7 +145,7 @@ export default function LoginPage() {
             },
             bootstrapToken || undefined
           );
-      setSession(resp.access_token, resp.user, resp.session_expires_at);
+      setSession(resp.user, resp.session_expires_at);
       router.replace(resolveTarget());
     } catch (err) {
       if (isBackendUnavailable(err)) {

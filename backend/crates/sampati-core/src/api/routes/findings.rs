@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::{authenticate, require_min_role};
+use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
 use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::core::audit::append_audit_event;
@@ -318,6 +318,7 @@ pub async fn evaluate_all(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "evaluation", 10, 60)?;
     let scope = user.scope();
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
@@ -420,6 +421,7 @@ pub async fn recheck_finding(
 ) -> Result<Json<FindingDetailOut>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "evaluation", 30, 60)?;
     let scope = user.scope();
 
     let (framework, control_id) = {

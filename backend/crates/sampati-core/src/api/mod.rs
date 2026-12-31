@@ -195,6 +195,15 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             post(routes::auth_users::change_password),
         )
         .route("/v1/auth/me", get(routes::auth_users::me))
+        .route("/v1/auth/sessions", get(routes::auth_users::list_sessions))
+        .route(
+            "/v1/auth/sessions/revoke-all",
+            post(routes::auth_users::revoke_all_sessions),
+        )
+        .route(
+            "/v1/auth/sessions/{id}",
+            axum::routing::delete(routes::auth_users::revoke_session),
+        )
         .route(
             "/v1/organization",
             get(routes::auth_users::get_organization_profile)

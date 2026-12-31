@@ -10,7 +10,13 @@ import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { EnterpriseUpgradeCard } from "@/components/EnterpriseUpgrade";
 import { IntegrationSettings } from "@/components/IntegrationSettings";
-import type { AIStatus, AuditEvent, OrganizationProfile, User } from "@/lib/openapi.types";
+import type {
+  AIStatus,
+  AuditEvent,
+  OrganizationProfile,
+  SessionInfo,
+  User,
+} from "@/lib/openapi.types";
 
 export default function SettingsPage() {
   const { hasRole, setSession } = useAuth();
@@ -34,6 +40,7 @@ export default function SettingsPage() {
   const [aiApiKey, setAiApiKey] = useState("");
 
   const [orgProfile, setOrgProfile] = useState<OrganizationProfile | null>(null);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [sampleText, setSampleText] = useState("");
   const [redactedOut, setRedactedOut] = useState<{ redacted_text: string; counts: Record<string, number> } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -41,11 +48,13 @@ export default function SettingsPage() {
 
   const load = async (filterVal = auditFilter) => {
     try {
-      const [a, s, profile] = await Promise.all([
+      const [a, s, profile, liveSessions] = await Promise.all([
         api.listAuditEvents(filterVal.trim() || undefined),
         api.aiStatus(),
         api.organizationProfile().catch(() => null),
+        api.listSessions().catch(() => [] as SessionInfo[]),
       ]);
+      setSessions(liveSessions);
       if (profile) setOrgProfile(profile);
       setEvents(a);
       setAi(s);
@@ -83,13 +92,40 @@ export default function SettingsPage() {
     setMessage(null);
     try {
       const resp = await api.changePassword(curPwd, newPwd);
-      setSession(resp.access_token, resp.user, resp.session_expires_at);
+      setSession(resp.user, resp.session_expires_at);
       setCurPwd("");
       setNewPwd("");
       setMessage(t("settings.passwordUpdated"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("settings.passwordChangeFailed"));
+    }
+  };
+
+  const handleRevokeSession = async (session: SessionInfo) => {
+    setError(null);
+    setMessage(null);
+    try {
+      await api.revokeSession(session.id);
+      if (session.current) {
+        window.location.assign("/login");
+        return;
+      }
+      setMessage(t("settings.sessionRevoked"));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("settings.sessionRevokeFailed"));
+    }
+  };
+
+  const handleSignOutEverywhere = async () => {
+    setError(null);
+    setMessage(null);
+    try {
+      await api.revokeAllSessions();
+      window.location.assign("/login");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("settings.sessionRevokeFailed"));
     }
   };
 
@@ -297,6 +333,67 @@ export default function SettingsPage() {
               {t("settings.updatePassword")}
             </button>
           </form>
+
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-5 shadow-card">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-primary">
+                {t("settings.sessionsHeading")}
+              </h2>
+            </div>
+            <p className="text-sm text-muted">{t("settings.sessionsNote")}</p>
+            {sessions.length === 0 ? (
+              <p className="text-sm text-muted">{t("settings.sessionsEmpty")}</p>
+            ) : (
+              <ul className="space-y-2">
+                {sessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-muted px-3 py-2"
+                  >
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold text-primary">
+                        {session.current
+                          ? t("settings.sessionCurrent")
+                          : session.client_ip || t("settings.sessionUnknownDevice")}
+                      </p>
+                      <p className="truncate text-xs text-muted">
+                        {session.user_agent || t("settings.sessionUnknownDevice")}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {t("settings.sessionLastSeen").replace(
+                          "{date}",
+                          () => formatDateTime(currentLocale(), session.last_seen_at)
+                        )}
+                        {" · "}
+                        {t("settings.sessionExpires").replace(
+                          "{date}",
+                          () => formatDateTime(currentLocale(), session.expires_at)
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeSession(session)}
+                      className="rounded-xl border border-line-strong px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-card"
+                    >
+                      {t("settings.sessionRevoke")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={handleSignOutEverywhere}
+                className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-2xs transition hover:bg-action-hover"
+              >
+                {t("settings.signOutEverywhere")}
+              </button>
+              <p className="mt-2 text-xs text-muted">{t("settings.signOutEverywhereNote")}</p>
+            </div>
+          </div>
         </section>
 
         <section className="space-y-6">

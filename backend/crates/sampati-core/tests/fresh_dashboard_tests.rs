@@ -12,11 +12,39 @@ use sampati_core::config::Settings;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
 async fn body_json(response: axum::response::Response) -> Value {
+    let cookie_token = cookie_session_token(response.headers());
     let bytes = to_bytes(response.into_body(), 32 * 1024 * 1024)
         .await
         .unwrap();
-    serde_json::from_slice(&bytes).unwrap()
+    let mut value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if let (Some(token), Some(obj)) = (cookie_token, value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+    value
 }
 
 async fn call(

@@ -53,9 +53,13 @@ async fn admin_token(app: &axum::Router) -> String {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let bytes = to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    value["access_token"].as_str().unwrap().to_string()
+    // The session token arrives only in the HttpOnly cookie.
+    resp.headers()
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| c.split_once('='))
+        .map(|(_, rest)| rest.split(';').next().unwrap_or_default().to_string())
+        .expect("session cookie")
 }
 
 #[tokio::test]

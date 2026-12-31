@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  DEMO_TOKEN_KEY,
-  TOKEN_KEY,
   WORKSPACE_HEADER,
+  WORKSPACE_KEY,
   demoSessionEnded,
   enterDemo,
   isDemoMode,
@@ -28,46 +27,33 @@ test("without a browser store nothing is in demo mode", () => {
   assert.deepEqual(sessionHeaders(false, null), {});
 });
 
-test("real session sends only its own token", () => {
-  const store = memoryStore({ [TOKEN_KEY]: "real" });
+test("the real workspace sends no token header: the cookie is the session", () => {
+  const store = memoryStore();
   assert.equal(isDemoMode(store), false);
-  assert.deepEqual(sessionHeaders(false, store), { Authorization: "Bearer real" });
+  assert.deepEqual(sessionHeaders(false, store), {});
 });
 
-test("entering the demo switches token and adds the workspace header", () => {
-  const store = memoryStore({ [TOKEN_KEY]: "real" });
-  enterDemo("demo-token", store);
+test("entering the demo only sets the workspace flag, never a token", () => {
+  const store = memoryStore();
+  enterDemo(store);
   assert.equal(isDemoMode(store), true);
-  assert.deepEqual(sessionHeaders(false, store), {
-    Authorization: "Bearer demo-token",
-    [WORKSPACE_HEADER]: "demo",
-  });
-  assert.equal(store.getItem(TOKEN_KEY), "real", "the real token is kept");
+  assert.deepEqual(sessionHeaders(false, store), { [WORKSPACE_HEADER]: "demo" });
+  assert.deepEqual([...store.data.keys()], [WORKSPACE_KEY]);
 });
 
 test("management calls go to the real workspace even while the demo is open", () => {
-  const store = memoryStore({ [TOKEN_KEY]: "real" });
-  enterDemo("demo-token", store);
-  assert.deepEqual(sessionHeaders(true, store), { Authorization: "Bearer real" });
-
-  const firstRun = memoryStore();
-  enterDemo("demo-token", firstRun);
-  assert.deepEqual(sessionHeaders(true, firstRun), {}, "no real account yet, so no token");
+  const store = memoryStore();
+  enterDemo(store);
+  assert.deepEqual(sessionHeaders(true, store), {});
 });
 
-test("leaving the demo clears demo state and nothing else", () => {
-  const store = memoryStore({ [TOKEN_KEY]: "real" });
-  enterDemo("demo-token", store);
+test("leaving the demo clears demo state", () => {
+  const store = memoryStore();
+  enterDemo(store);
   leaveDemo(store);
   assert.equal(isDemoMode(store), false);
-  assert.equal(store.getItem(DEMO_TOKEN_KEY), null);
-  assert.deepEqual(sessionHeaders(false, store), { Authorization: "Bearer real" });
-});
-
-test("a workspace flag without a demo token is not demo mode", () => {
-  const store = memoryStore({ sampati_workspace: "demo", [TOKEN_KEY]: "real" });
-  assert.equal(isDemoMode(store), false);
-  assert.deepEqual(sessionHeaders(false, store), { Authorization: "Bearer real" });
+  assert.deepEqual(sessionHeaders(false, store), {});
+  assert.equal(store.data.size, 0);
 });
 
 test("files saved from the demo are labelled", () => {

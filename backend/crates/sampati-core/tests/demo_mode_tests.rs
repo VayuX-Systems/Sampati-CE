@@ -145,6 +145,35 @@ fn instance() -> Instance {
     instance_with(|_| {})
 }
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn inject_cookie_token(headers: &axum::http::HeaderMap, value: &mut Value) {
+    if let (Some(token), Some(obj)) = (cookie_session_token(headers), value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+}
+
 async fn send(
     app: &Router,
     method: &str,
@@ -171,8 +200,9 @@ async fn send(
     let status = resp.status();
     let headers = resp.headers().clone();
     let bytes = to_bytes(resp.into_body(), 10 * 1024 * 1024).await.unwrap();
-    let value = serde_json::from_slice(&bytes)
+    let mut value = serde_json::from_slice(&bytes)
         .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
+    inject_cookie_token(&headers, &mut value);
     (status, value, headers)
 }
 

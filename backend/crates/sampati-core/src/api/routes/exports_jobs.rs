@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::authenticate;
+use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
+use crate::core::security::Role;
 use sha2::{Digest, Sha256};
 
 use crate::core::audit::append_audit_event;
@@ -126,6 +127,8 @@ pub async fn create_export(
     Json(req): Json<CreateExportRequest>,
 ) -> Result<(StatusCode, Json<ExportSummaryOut>), ApiError> {
     let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "export-create", 20, 300)?;
     let scope = user.scope();
     // Rendering (PDF especially) is long CPU work: run it on a
     // blocking thread, off the async request path, and without
@@ -175,6 +178,7 @@ pub async fn preview_export_handler(
     Json(req): Json<PreviewExportRequest>,
 ) -> Result<Json<ExportPreview>, ApiError> {
     let user = authenticate(&state, &headers)?;
+    rate_limit_user(&state, &user, "export-preview", 60, 60)?;
     let scope = user.scope();
     let conn = state.db.lock();
     let preview = preview_export(
@@ -195,6 +199,8 @@ pub async fn delete_export(
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "export-delete", 60, 60)?;
     let scope = user.scope();
     let conn = state.db.lock();
     let removed = conn
@@ -225,6 +231,7 @@ pub async fn download_export(
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
     let user = authenticate(&state, &headers)?;
+    rate_limit_user(&state, &user, "export-download", 60, 60)?;
     let scope = user.scope();
     let conn = state.db.lock();
 

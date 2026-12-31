@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::api::AppState;
-use crate::api::auth::{authenticate, require_min_role};
+use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
 use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
@@ -153,7 +153,8 @@ pub async fn marketplace_index(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = authenticate(&state, &headers)?;
+    let user = authenticate(&state, &headers)?;
+    rate_limit_user(&state, &user, "marketplace-fetch", 30, 60)?;
     let res = fetch_marketplace_index(
         state.settings.marketplace_enabled,
         &state.settings.marketplace_index_url,
@@ -179,6 +180,7 @@ pub async fn marketplace_install(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-install", 10, 300)?;
     if req.plugin_id.trim().is_empty() {
         return Err(ApiError::bad_request("plugin_id is required"));
     }
@@ -260,6 +262,7 @@ pub async fn install_archive(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-install", 10, 300)?;
 
     let mut filename = String::new();
     let mut archive_bytes: Option<Vec<u8>> = None;
@@ -306,6 +309,7 @@ pub async fn install_yaml(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-install", 10, 300)?;
 
     let laws: Vec<(String, String)> = req
         .laws
@@ -340,6 +344,7 @@ pub async fn toggle_installed_plugin(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let summary = {
@@ -372,6 +377,7 @@ pub async fn uninstall_installed_plugin(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let current_reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let (next_reg, summary) = {
@@ -402,6 +408,7 @@ pub async fn sync(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-sync", 10, 60)?;
 
     // Pack discovery + reconcile is long blocking work: run it on a
     // blocking thread, off the async request path. It holds one
@@ -500,6 +507,7 @@ pub async fn create_instance(
 ) -> Result<(StatusCode, Json<PluginInstanceOut>), ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let scope = user.scope();
 
     let manifest = {
@@ -618,6 +626,7 @@ pub async fn update_instance(
 ) -> Result<Json<PluginInstanceOut>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let scope = user.scope();
 
     let conn = state.db.lock();
@@ -698,6 +707,7 @@ pub async fn delete_instance(
 ) -> Result<StatusCode, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let scope = user.scope();
 
     let conn = state.db.lock();
@@ -737,6 +747,7 @@ pub async fn rotate_secret(
 ) -> Result<Json<PluginInstanceOut>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
+    rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     if req.new_value.trim().is_empty() {
         return Err(ApiError::bad_request("new_value must not be empty"));
     }
@@ -786,6 +797,7 @@ pub async fn test_instance(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "plugin-test", 20, 60)?;
     let scope = user.scope();
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
@@ -816,6 +828,7 @@ pub async fn collect_instance(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "plugin-collect", 20, 60)?;
     let scope = user.scope();
 
     {

@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::{authenticate, require_min_role};
+use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
 use crate::core::first_evidence::{
@@ -65,6 +65,7 @@ pub async fn collect_local(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "evaluation", 10, 60)?;
     let scope = user.scope();
     let records = collect_local_system(&local_collector_root());
     let mut evidence_ids = Vec::new();

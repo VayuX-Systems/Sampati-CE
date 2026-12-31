@@ -10,14 +10,19 @@ import {
   rememberReturnTo,
   sessionState,
 } from "./session";
-import { enterDemo as storeDemoSession, isDemoMode, leaveDemo } from "./workspace";
+import {
+  clearLegacyTokenStorage,
+  enterDemo as markDemoWorkspace,
+  isDemoMode,
+  leaveDemo,
+} from "./workspace";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   hasRole: (min: Role) => boolean;
   refreshUser: () => Promise<void>;
-  setSession: (token: string, user: User, sessionExpiresAt?: string) => void;
+  setSession: (user: User, sessionExpiresAt?: string) => void;
   logout: () => Promise<void>;
   /** When the current session ends, if the server reported it. */
   sessionExpiresAt: string | null;
@@ -62,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    clearLegacyTokenStorage();
     setDemo(isDemoMode());
     refreshUser();
     api
@@ -111,11 +117,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [user, sessionExpiresAt, router]);
 
-  const setSession = (_token: string, nextUser: User, expiresAt?: string) => {
-    // Primary browser sessions rely on the HttpOnly cookie set by the backend.
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("sampati_token");
-    }
+  const setSession = (nextUser: User, expiresAt?: string) => {
+    // The session is the HttpOnly cookie the backend set; the page
+    // never holds a token copy.
+    clearLegacyTokenStorage();
     setUser(nextUser);
     setSessionExpiresAt(expiresAt ?? nextUser.session_expires_at ?? null);
     setSessionWarningMinutes(null);
@@ -127,14 +132,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const enterDemo = async (bootstrapToken?: string) => {
-    const session = await api.demoStart(bootstrapToken);
-    storeDemoSession(session.access_token);
+    // The demo session cookie is set by the response; only the
+    // workspace flag is kept locally.
+    await api.demoStart(bootstrapToken);
+    markDemoWorkspace();
     reloadTo("/");
   };
 
   const resetDemo = async (bootstrapToken?: string) => {
-    const session = await api.demoReset(bootstrapToken);
-    storeDemoSession(session.access_token);
+    await api.demoReset(bootstrapToken);
+    markDemoWorkspace();
     reloadTo("/");
   };
 
@@ -159,9 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("sampati_token");
-    }
+    clearLegacyTokenStorage();
     setUser(null);
     setSessionExpiresAt(null);
     setSessionWarningMinutes(null);
@@ -181,9 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // The session may already be gone; sign-in is still the next step.
     }
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("sampati_token");
-    }
+    clearLegacyTokenStorage();
     setUser(null);
     setSessionExpiresAt(null);
     setSessionWarningMinutes(null);

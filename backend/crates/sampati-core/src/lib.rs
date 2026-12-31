@@ -1,3 +1,6 @@
+// The OpenAPI schema is one large json! literal; it outgrew the default limit.
+#![recursion_limit = "256"]
+
 pub mod ai;
 pub mod api;
 pub mod config;

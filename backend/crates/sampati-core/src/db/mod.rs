@@ -174,7 +174,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 8;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 9;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -268,6 +268,12 @@ impl Database {
             Self::migrate_entities_focus_framework(conn)?;
             conn.execute_batch("PRAGMA user_version = 8;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 8: {e}"))?;
+        }
+        if current < 9 {
+            // user_sessions ships in schema.sql as CREATE TABLE IF NOT
+            // EXISTS, which already ran above; record the version only.
+            conn.execute_batch("PRAGMA user_version = 9;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 9: {e}"))?;
         }
         Ok(())
     }

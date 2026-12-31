@@ -8,12 +8,13 @@ use axum::Json;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, State};
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use tower::Service;
 
+use crate::api::auth::{DEMO_COOKIE_NAME, extract_bearer_or_cookie};
 use crate::api::{AppState, workspace_routes};
 use crate::core::demo::{
     DEMO_MAX_DATABASE_BYTES, DemoPaths, DemoSeedSummary, copy_compliance_packs, demo_dir_problem,
@@ -286,6 +287,22 @@ pub async fn workspace_dispatch(
     let is_management = path == "/v1/demo" || path.starts_with("/v1/demo/");
     if !wants_demo || is_management || req.method() == Method::OPTIONS {
         return next.run(req).await;
+    }
+
+    // The browser carries the demo session in its own HttpOnly
+    // cookie. Present it to the demo workspace as the bearer token
+    // its auth expects, unless the caller already sent one (API
+    // clients). The primary session cookie stays in the header but
+    // is never consulted once a bearer token is present, and the
+    // demo signing key differs, so the two sessions cannot cross.
+    if !req.headers().contains_key(header::AUTHORIZATION) {
+        let (demo_token, from_cookie) = extract_bearer_or_cookie(req.headers(), DEMO_COOKIE_NAME);
+        if from_cookie
+            && let Some(token) = demo_token
+            && let Ok(value) = HeaderValue::from_str(&format!("Bearer {token}"))
+        {
+            req.headers_mut().insert(header::AUTHORIZATION, value);
+        }
     }
 
     // The primary router has already matched this request and left its path parameters in the

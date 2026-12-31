@@ -30,6 +30,7 @@ import type {
   PluginManifest,
   PostureHistory,
   Role,
+  SessionInfo,
   User,
   PublicScope,
   WebhookAttempt,
@@ -254,6 +255,14 @@ export const api = {
       body: JSON.stringify({ current_password, new_password }),
     }),
   me: () => request<User>("/v1/auth/me"),
+  listSessions: () =>
+    request<{ sessions: SessionInfo[] }>("/v1/auth/sessions").then((r) => r.sessions),
+  revokeSession: (id: string) =>
+    request<{ ok: boolean }>(`/v1/auth/sessions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  revokeAllSessions: () =>
+    request<{ ok: boolean }>("/v1/auth/sessions/revoke-all", { method: "POST" }),
   organizationProfile: () => request<OrganizationProfile>("/v1/organization"),
   updateOrganizationProfile: (body: OrganizationProfile) =>
     request<OrganizationProfile>("/v1/organization", {

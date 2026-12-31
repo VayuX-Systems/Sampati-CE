@@ -95,13 +95,13 @@ export function DemoGuide() {
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
-    setDismissed(window.localStorage.getItem(DEMO_GUIDE_KEY) === "1");
+    setDismissed(window.sessionStorage.getItem(DEMO_GUIDE_KEY) === "1");
   }, []);
 
   if (!demo || dismissed) return null;
 
   const dismiss = () => {
-    window.localStorage.setItem(DEMO_GUIDE_KEY, "1");
+    window.sessionStorage.setItem(DEMO_GUIDE_KEY, "1");
     setDismissed(true);
   };
 

@@ -9,7 +9,7 @@ use crate::ai::assistant::{
 };
 use crate::ai::pii_redactor::{RedactionResult, redact_indian_pii};
 use crate::api::AppState;
-use crate::api::auth::{authenticate, require_min_role};
+use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::security::Role;
 
@@ -85,7 +85,8 @@ pub async fn redact_preview(
     headers: HeaderMap,
     Json(req): Json<RedactPreviewRequest>,
 ) -> Result<Json<RedactionResult>, ApiError> {
-    let _user = authenticate(&state, &headers)?;
+    let user = authenticate(&state, &headers)?;
+    rate_limit_user(&state, &user, "assistant", 60, 60)?;
     Ok(Json(redact_indian_pii(&req.text)))
 }
 
@@ -95,6 +96,7 @@ pub async fn explain_finding_handler(
     Path(id): Path<String>,
 ) -> Result<Json<ExplainFindingResponse>, ApiError> {
     let user = authenticate(&state, &headers)?;
+    rate_limit_user(&state, &user, "assistant", 30, 60)?;
     let scope = user.scope();
     let res = explain_finding(&state.db, &scope, &state.settings, &state.keyring, &id)
         .await
@@ -108,6 +110,8 @@ pub async fn suggest_mappings_handler(
     Json(req): Json<SuggestMappingsRequest>,
 ) -> Result<Json<SuggestMappingsResponse>, ApiError> {
     let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Editor)?;
+    rate_limit_user(&state, &user, "assistant", 30, 60)?;
     if req.policy_text.trim().is_empty() {
         return Err(ApiError::bad_request("policy_text must not be empty"));
     }

@@ -21,6 +21,20 @@ pub struct Settings {
     pub enforce_csrf_origin: bool,
     pub login_rate_limit_max: usize,
     pub login_rate_limit_window_seconds: u64,
+    /// Proxy addresses (IPs or CIDRs) whose X-Forwarded-For header may
+    /// be trusted to name the real client. Empty trusts nobody, so a
+    /// spoofed header from a direct client is ignored.
+    pub trusted_proxies: Vec<String>,
+    /// Send Strict-Transport-Security on every response. Off by
+    /// default; HSTS is also sent automatically when a request
+    /// arrives over HTTPS (X-Forwarded-Proto: https).
+    pub enable_hsts: bool,
+    /// Shared secret the dashboard proxy presents when forwarding
+    /// client-address headers. When set, X-Forwarded-For and
+    /// X-Forwarded-Host are only honoured from a trusted proxy that
+    /// also presents this secret, so a client that can reach the
+    /// dashboard or API directly cannot spoof them.
+    pub proxy_secret: Option<String>,
     pub max_upload_bytes: usize,
     pub default_org_name: String,
     pub default_entity_name: String,
@@ -199,6 +213,18 @@ impl Settings {
             .parse::<u64>()
             .unwrap_or(60)
             .clamp(1, 3600),
+            trusted_proxies: std::env::var("SAMPATI_TRUSTED_PROXIES")
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect(),
+            enable_hsts: env_bool("SAMPATI_ENABLE_HSTS", false),
+            proxy_secret: std::env::var("SAMPATI_PROXY_SECRET")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
             max_upload_bytes: env_or("SAMPATI_MAX_UPLOAD_BYTES", "10485760")
                 .parse::<usize>()
                 .unwrap_or(10_485_760)
@@ -249,6 +275,9 @@ impl Settings {
             enforce_csrf_origin: true,
             login_rate_limit_max: 10,
             login_rate_limit_window_seconds: 60,
+            trusted_proxies: Vec::new(),
+            enable_hsts: false,
+            proxy_secret: None,
             max_upload_bytes: 10_485_760,
             default_org_name: String::new(),
             default_entity_name: String::new(),
@@ -305,6 +334,7 @@ const KNOWN_ENV_VARS: &[&str] = &[
     "SAMPATI_DEFAULT_ENTITY_NAME",
     "SAMPATI_DEFAULT_ENTITY_INDUSTRY",
     "SAMPATI_TRUSTED_PROXIES",
+    "SAMPATI_PROXY_SECRET",
     "SAMPATI_METRICS_TOKEN",
     "SAMPATI_WEBHOOK_ALLOW_PRIVATE",
     "SAMPATI_WEBHOOK_ALLOW_LOCAL_HTTP",

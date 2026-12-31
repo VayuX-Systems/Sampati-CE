@@ -200,9 +200,14 @@ fn enqueue_scheduled_jobs(ctx: &WorkerContext) {
 
 fn prune_expired_revoked_tokens(ctx: &WorkerContext) {
     let conn = ctx.db.lock();
+    let now = now_iso();
     let _ = conn.execute(
         "DELETE FROM revoked_tokens WHERE expires_at < ?1",
-        params![now_iso()],
+        params![&now],
+    );
+    let _ = conn.execute(
+        "DELETE FROM user_sessions WHERE expires_at < ?1",
+        params![&now],
     );
 }
 

@@ -51,6 +51,29 @@ async function proxy(
       reqHeaders.set(key, value);
     }
   });
+  // Forwarded-client headers the backend uses for login throttling
+  // and same-host CSRF/CORS checks. X-Forwarded-Host is overwritten
+  // from the Host header the browser (or the TLS reverse proxy in
+  // front of this dashboard) actually used, so a client cannot
+  // spoof it; any client-supplied proxy secret is stripped and
+  // replaced with the configured one, which is how the backend
+  // knows these headers came from this proxy. X-Forwarded-For is
+  // passed through: a TLS proxy in front appends the real client
+  // address, and the backend walks the chain past trusted hops.
+  const host = req.headers.get("host");
+  if (host) {
+    reqHeaders.set("x-forwarded-host", host);
+  } else {
+    reqHeaders.delete("x-forwarded-host");
+  }
+  if (!reqHeaders.has("x-forwarded-proto")) {
+    reqHeaders.set("x-forwarded-proto", req.nextUrl.protocol.replace(":", ""));
+  }
+  reqHeaders.delete("x-sampati-proxy-secret");
+  const proxySecret = process.env.SAMPATI_PROXY_SECRET;
+  if (proxySecret) {
+    reqHeaders.set("x-sampati-proxy-secret", proxySecret);
+  }
   // Request uncompressed bodies so response headers/byte-lengths stay exact.
   reqHeaders.set("accept-encoding", "identity");
 

@@ -26,7 +26,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} dir={localeDirection(locale)} suppressHydrationWarning>
       <head>
         {/* Stamp the saved/OS theme before first paint: no light flash. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          nonce={headerStore.get("x-nonce") ?? undefined}
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
       </head>
       <body className="font-sans antialiased">
         <AuthProvider>{children}</AuthProvider>

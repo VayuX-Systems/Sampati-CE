@@ -803,23 +803,16 @@
         "type": "object"
       },
       "DemoSession": {
+        "description": "The demo session token travels only in its HttpOnly cookie (Set-Cookie), never in this body.",
         "properties": {
-          "access_token": {
-            "type": "string"
-          },
           "summary": {
             "$ref": "#/components/schemas/DemoSeedSummary"
-          },
-          "token_type": {
-            "type": "string"
           },
           "user": {
             "$ref": "#/components/schemas/User"
           }
         },
         "required": [
-          "access_token",
-          "token_type",
           "user",
           "summary"
         ],
@@ -1393,16 +1386,11 @@
         "type": "object"
       },
       "LoginResponse": {
+        "description": "The session token travels only in the HttpOnly session cookie (Set-Cookie), never in this body.",
         "properties": {
-          "access_token": {
-            "type": "string"
-          },
           "session_expires_at": {
             "description": "When the issued session ends, so the dashboard can warn before expiry",
             "format": "date-time",
-            "type": "string"
-          },
-          "token_type": {
             "type": "string"
           },
           "user": {
@@ -1410,8 +1398,6 @@
           }
         },
         "required": [
-          "access_token",
-          "token_type",
           "user"
         ],
         "type": "object"
@@ -2476,6 +2462,62 @@
         ],
         "type": "object"
       },
+      "SessionInfo": {
+        "properties": {
+          "client_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "created_at",
+          "last_seen_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "SessionList": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "type": "object"
+      },
       "User": {
         "properties": {
           "created_at": {
@@ -3024,7 +3066,7 @@
             "description": "Password updated"
           }
         },
-        "summary": "Rotate current user password and revoke prior session token"
+        "summary": "Rotate current user password and revoke every other session"
       }
     },
     "/v1/auth/login": {
@@ -3047,7 +3089,7 @@
             "description": "Rate limited"
           }
         },
-        "summary": "Authenticate user with email and password"
+        "summary": "Authenticate user with email and password. The session token is returned only in the HttpOnly session cookie, never in the response body"
       }
     },
     "/v1/auth/logout": {
@@ -3075,6 +3117,56 @@
           }
         },
         "summary": "Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends"
+      }
+    },
+    "/v1/auth/sessions": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                }
+              }
+            },
+            "description": "Sessions"
+          }
+        },
+        "summary": "List this user's live sign-in sessions, marking the current one"
+      }
+    },
+    "/v1/auth/sessions/revoke-all": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "All sessions revoked and session cookie cleared"
+          }
+        },
+        "summary": "Sign out everywhere: revoke every session for this user, including the current one"
+      }
+    },
+    "/v1/auth/sessions/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session revoked"
+          },
+          "404": {
+            "description": "Session not found"
+          }
+        },
+        "summary": "Revoke one of this user's sessions by id"
       }
     },
     "/v1/auth/status": {
@@ -3485,7 +3577,7 @@
         "summary": "Delete the demo workspace and all of its data"
       },
       "get": {
-        "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+        "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with the demo session cookie to call any other endpoint against it.",
         "responses": {
           "200": {
             "content": {

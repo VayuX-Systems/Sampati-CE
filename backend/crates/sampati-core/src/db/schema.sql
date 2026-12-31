@@ -299,6 +299,26 @@ CREATE TABLE IF NOT EXISTS revoked_tokens (
 CREATE INDEX IF NOT EXISTS ix_revoked_tokens_org_id ON revoked_tokens(org_id);
 CREATE INDEX IF NOT EXISTS ix_revoked_tokens_expires_at ON revoked_tokens(expires_at);
 
+-- One row per issued session token, so a user can see where they are
+-- signed in and revoke a single session (or all of them) instead of
+-- waiting for expiry. Tokens issued before this table existed have no
+-- row; they still authenticate, and sign-out-everywhere (which bumps
+-- users.token_version) still kills them.
+CREATE TABLE IF NOT EXISTS user_sessions (
+    jti TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_version INTEGER NOT NULL DEFAULT 0,
+    client_ip TEXT,
+    user_agent TEXT,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_user_sessions_user_id ON user_sessions(user_id);
+CREATE INDEX IF NOT EXISTS ix_user_sessions_expires_at ON user_sessions(expires_at);
+
 CREATE TABLE IF NOT EXISTS ai_provider_configs (
     id TEXT PRIMARY KEY,
     org_id TEXT NOT NULL UNIQUE REFERENCES organizations(id) ON DELETE CASCADE,

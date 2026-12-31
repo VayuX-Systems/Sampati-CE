@@ -81,8 +81,15 @@ async fn dashboard_lists_paginate_filter_and_revalidate() {
         .await
         .unwrap();
     assert_eq!(boot.status(), StatusCode::CREATED);
-    let boot_body: Value = serde_json::from_slice(&body_bytes(boot).await).unwrap();
-    let token = boot_body["access_token"].as_str().unwrap().to_string();
+    // The session token arrives only in the HttpOnly cookie.
+    let token = boot
+        .headers()
+        .get(axum::http::header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| c.split_once('='))
+        .map(|(_, rest)| rest.split(';').next().unwrap_or_default().to_string())
+        .expect("session cookie");
+    let _boot_body: Value = serde_json::from_slice(&body_bytes(boot).await).unwrap();
 
     // Seed well past one page of each list. Matching rows for the filter
     // tests sit beyond the first page / beyond the old evidence cap.

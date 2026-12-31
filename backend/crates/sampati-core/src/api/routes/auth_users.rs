@@ -10,12 +10,15 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::api::AppState;
-use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_min_role};
+use crate::api::auth::{
+    AuthUser, authenticate, client_ip_from_request, forwarded_headers_trusted, rate_limit_user,
+    record_session, require_min_role, revoke_recorded_sessions,
+};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
 use crate::core::security::{
-    Role, create_access_token, create_access_token_with_version, hash_password,
-    hash_password_async, verify_dummy_password_async, verify_password_async,
+    Role, TokenClaims, create_access_token, create_access_token_with_version, hash_password,
+    hash_password_async, validate_email, verify_dummy_password_async, verify_password_async,
 };
 use crate::db::{now_iso, parse_dt, parse_opt_dt};
 
@@ -127,8 +130,13 @@ fn slugify(raw: &str) -> String {
     }
 }
 
-fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> String {
-    Cookie::build((state.settings.auth_cookie_name.clone(), token.to_string()))
+pub(crate) fn build_named_cookie(
+    state: &AppState,
+    name: &str,
+    token: &str,
+    max_age_secs: i64,
+) -> String {
+    Cookie::build((name.to_string(), token.to_string()))
         .path("/")
         .http_only(true)
         .secure(state.settings.auth_cookie_secure)
@@ -136,6 +144,32 @@ fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> Str
         .max_age(cookie::time::Duration::seconds(max_age_secs))
         .build()
         .to_string()
+}
+
+fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> String {
+    build_named_cookie(
+        state,
+        &state.settings.auth_cookie_name.clone(),
+        token,
+        max_age_secs,
+    )
+}
+
+/// Body for bootstrap, login and password change. The session token
+/// itself is deliberately absent: it travels only in the HttpOnly
+/// cookie, so page scripts, response logs and browser storage never
+/// hold a copy. Non-browser clients read the Set-Cookie header.
+fn session_body(user: UserOut, claims: &TokenClaims) -> serde_json::Value {
+    json!({
+        "session_expires_at": session_expires_at_iso(claims.exp),
+        "user": user,
+    })
+}
+
+fn user_agent(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
 }
 
 pub(crate) fn query_user_out(
@@ -183,10 +217,7 @@ pub fn bootstrap_admin_in_db(
         return Err("ALREADY_BOOTSTRAPPED".to_string());
     }
 
-    let clean_email = admin_email.trim().to_ascii_lowercase();
-    if !clean_email.contains('@') {
-        return Err("Valid admin email address is required".to_string());
-    }
+    validate_email(admin_email).map_err(|_| "Valid admin email address is required".to_string())?;
     let password_hash = hash_password(admin_password)?;
     bootstrap_admin_in_db_with_hash(
         conn,
@@ -223,10 +254,8 @@ pub fn bootstrap_admin_in_db_with_hash(
         return Err("ALREADY_BOOTSTRAPPED".to_string());
     }
 
-    let clean_email = admin_email.trim().to_ascii_lowercase();
-    if !clean_email.contains('@') {
-        return Err("Valid admin email address is required".to_string());
-    }
+    let clean_email = validate_email(admin_email)
+        .map_err(|_| "Valid admin email address is required".to_string())?;
     let country = normalize_country(country)?;
     let password_hash = password_hash.to_string();
 
@@ -341,6 +370,7 @@ pub fn reset_admin_password_in_db(
         params![&password_hash, &now, &user_id],
     )
     .map_err(|e| format!("Failed resetting admin password: {e}"))?;
+    revoke_recorded_sessions(conn, &user_id, None);
     append_audit_event(
         conn,
         &org_id,
@@ -431,9 +461,29 @@ pub(crate) fn verify_bootstrap_token(
 
 pub async fn bootstrap(
     State(state): State<AppState>,
+    connect_info: Option<
+        axum::extract::Extension<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    >,
     req_headers: HeaderMap,
     Json(req): Json<BootstrapRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
+    // Bootstrap-token guessing gets the same per-client throttle as
+    // login: a handful of attempts per window, then wait.
+    let peer_ip = connect_info.map(|ext| ext.0.0.ip());
+    let client_ip = if forwarded_headers_trusted(&state.settings, peer_ip, &req_headers) {
+        client_ip_from_request(peer_ip, &req_headers, &state.settings.trusted_proxies)
+    } else {
+        client_ip_from_request(peer_ip, &req_headers, &[])
+    };
+    if let Err(retry_after) = state
+        .rate_limiter
+        .allow(&format!("bootstrap:{client_ip}"), 10, 300)
+    {
+        return Err(ApiError::too_many_requests(
+            "Too many setup attempts. Try again later.",
+            retry_after,
+        ));
+    }
     verify_bootstrap_token(&state.settings, &req_headers)?;
     // Hash off the async executor, before taking the database lock.
     let password_hash = hash_password_async(req.admin_password.clone())
@@ -498,6 +548,10 @@ pub async fn bootstrap(
     )
     .map_err(ApiError::internal)?;
 
+    {
+        let conn = state.db.lock();
+        record_session(&conn, &claims, Some(&client_ip), user_agent(&req_headers));
+    }
     let cookie_str = build_session_cookie(&state, &token, state.settings.jwt_expire_minutes * 60);
     let mut headers = HeaderMap::new();
     if let Ok(hv) = HeaderValue::from_str(&cookie_str) {
@@ -507,12 +561,7 @@ pub async fn bootstrap(
     Ok((
         StatusCode::CREATED,
         headers,
-        Json(json!({
-            "access_token": token,
-            "token_type": "bearer",
-            "session_expires_at": session_expires_at_iso(claims.exp),
-            "user": user,
-        })),
+        Json(session_body(user, &claims)),
     ))
 }
 
@@ -526,10 +575,23 @@ pub async fn login(
 ) -> Result<impl IntoResponse, ApiError> {
     let email = req.email.trim().to_ascii_lowercase();
     let peer_ip = connect_info.map(|ext| ext.0.0.ip());
-    let trusted_raw = std::env::var("SAMPATI_TRUSTED_PROXIES").ok();
-    let client_ip = client_ip_from_request(peer_ip, &req_headers, trusted_raw.as_deref());
-    let rl_key = format!("{client_ip}:{email}");
-    let email_rl_key = format!("email:{email}");
+    // Behind the dashboard proxy the peer is the proxy itself; the
+    // real client address comes from X-Forwarded-For only when that
+    // peer is a configured trusted proxy (the bundled compose files
+    // trust the private compose network the dashboard runs on).
+    let client_ip = if forwarded_headers_trusted(&state.settings, peer_ip, &req_headers) {
+        client_ip_from_request(peer_ip, &req_headers, &state.settings.trusted_proxies)
+    } else {
+        client_ip_from_request(peer_ip, &req_headers, &[])
+    };
+    // Throttle per (client, account) and per client across accounts.
+    // There is deliberately no account-only bucket: one would let an
+    // attacker lock the admin out from anywhere by failing logins
+    // against the admin address, which is exactly the lockout attack
+    // this limit must not enable. The admin signing in from their own
+    // address is never affected by failures from another address.
+    let rl_key = format!("login:{client_ip}:{email}");
+    let ip_rl_key = format!("login-ip:{client_ip}");
 
     if let Some(retry_after) = state.rate_limiter.retry_after(
         &rl_key,
@@ -542,14 +604,25 @@ pub async fn login(
         ));
     }
     if let Some(retry_after) = state.rate_limiter.retry_after(
-        &email_rl_key,
-        state.settings.login_rate_limit_max.saturating_mul(3),
+        &ip_rl_key,
+        state.settings.login_rate_limit_max.saturating_mul(5),
         state.settings.login_rate_limit_window_seconds,
     ) {
         return Err(ApiError::too_many_requests(
-            "Too many failed login attempts for this account. Try again later.",
+            "Too many failed login attempts. Try again later.",
             retry_after,
         ));
+    }
+    // Oversized inputs never reach Argon2 or the database lookup;
+    // they still count as a failed attempt.
+    if email.len() > 254 || req.password.chars().count() > 1024 {
+        state
+            .rate_limiter
+            .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
+        state
+            .rate_limiter
+            .record_failure(&ip_rl_key, state.settings.login_rate_limit_window_seconds);
+        return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
     let user_rec = {
@@ -597,10 +670,9 @@ pub async fn login(
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
-        state.rate_limiter.record_failure(
-            &email_rl_key,
-            state.settings.login_rate_limit_window_seconds,
-        );
+        state
+            .rate_limiter
+            .record_failure(&ip_rl_key, state.settings.login_rate_limit_window_seconds);
         return Err(ApiError::unauthorized("Invalid email or password"));
     };
 
@@ -618,15 +690,13 @@ pub async fn login(
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
-        state.rate_limiter.record_failure(
-            &email_rl_key,
-            state.settings.login_rate_limit_window_seconds,
-        );
+        state
+            .rate_limiter
+            .record_failure(&ip_rl_key, state.settings.login_rate_limit_window_seconds);
         return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
     state.rate_limiter.clear(&rl_key);
-    state.rate_limiter.clear(&email_rl_key);
     let role = Role::parse(&role_str).map_err(|_| ApiError::internal("Invalid role in DB"))?;
     let now = now_iso();
 
@@ -661,6 +731,10 @@ pub async fn login(
     )
     .map_err(ApiError::internal)?;
 
+    {
+        let conn = state.db.lock();
+        record_session(&conn, &claims, Some(&client_ip), user_agent(&req_headers));
+    }
     let user = UserOut {
         id,
         org_id,
@@ -679,16 +753,7 @@ pub async fn login(
         headers.insert(header::SET_COOKIE, hv);
     }
 
-    Ok((
-        StatusCode::OK,
-        headers,
-        Json(json!({
-            "access_token": token,
-            "token_type": "bearer",
-            "session_expires_at": session_expires_at_iso(claims.exp),
-            "user": user,
-        })),
-    ))
+    Ok((StatusCode::OK, headers, Json(session_body(user, &claims))))
 }
 
 pub async fn logout(
@@ -704,6 +769,10 @@ pub async fn logout(
         let _ = conn.execute(
             "INSERT OR IGNORE INTO revoked_tokens (jti, org_id, user_id, expires_at, revoked_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![&user.jti, &user.org_id, &user.id, &exp_iso, &now],
+        );
+        let _ = conn.execute(
+            "UPDATE user_sessions SET revoked_at = ?1 WHERE jti = ?2 AND revoked_at IS NULL",
+            params![&now, &user.jti],
         );
         let _ = append_audit_event(
             &conn,
@@ -730,6 +799,9 @@ pub async fn change_password(
     Json(req): Json<ChangePasswordRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let auth_user: AuthUser = authenticate(&state, &headers)?;
+    // A stolen session must not get unlimited guesses at the current
+    // password through this endpoint.
+    rate_limit_user(&state, &auth_user, "change-password", 10, 300)?;
     let current_hash: String = {
         let conn = state.db.lock();
         conn.query_row(
@@ -797,6 +869,13 @@ pub async fn change_password(
     )
     .map_err(ApiError::internal)?;
 
+    {
+        let conn = state.db.lock();
+        // Every other recorded session dies with the password change;
+        // only the fresh session issued here survives.
+        revoke_recorded_sessions(&conn, &auth_user.id, Some(&claims.jti));
+        record_session(&conn, &claims, None, user_agent(&headers));
+    }
     let cookie_str = build_session_cookie(&state, &token, state.settings.jwt_expire_minutes * 60);
     let mut resp_headers = HeaderMap::new();
     if let Ok(hv) = HeaderValue::from_str(&cookie_str) {
@@ -806,13 +885,155 @@ pub async fn change_password(
     Ok((
         StatusCode::OK,
         resp_headers,
-        Json(json!({
-            "access_token": token,
-            "token_type": "bearer",
-            "session_expires_at": session_expires_at_iso(claims.exp),
-            "user": user,
-        })),
+        Json(session_body(user, &claims)),
     ))
+}
+
+/// Where this user is signed in. Only live sessions are listed;
+/// `current` marks the session making the request. Sessions issued
+/// before recording existed have no row and cannot be listed, but
+/// sign-out-everywhere still revokes them.
+pub async fn list_sessions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    let conn = state.db.lock();
+    let mut stmt = conn
+        .prepare(
+            "SELECT jti, client_ip, user_agent, created_at, last_seen_at, expires_at
+             FROM user_sessions
+             WHERE user_id = ?1 AND org_id = ?2 AND revoked_at IS NULL
+               AND expires_at > ?3
+             ORDER BY last_seen_at DESC",
+        )
+        .map_err(|e| ApiError::internal(format!("Failed listing sessions: {e}")))?;
+    let rows = stmt
+        .query_map(params![&auth_user.id, &auth_user.org_id, now_iso()], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, String>(5)?,
+            ))
+        })
+        .map_err(|e| ApiError::internal(format!("Failed listing sessions: {e}")))?;
+    let mut sessions = Vec::new();
+    for row in rows {
+        let (jti, client_ip, agent, created_at, last_seen_at, expires_at) =
+            row.map_err(|e| ApiError::internal(format!("Failed reading session: {e}")))?;
+        sessions.push(json!({
+            "id": jti,
+            "current": jti == auth_user.jti,
+            "client_ip": client_ip,
+            "user_agent": agent,
+            "created_at": created_at,
+            "last_seen_at": last_seen_at,
+            "expires_at": expires_at,
+        }));
+    }
+    Ok(Json(json!({ "sessions": sessions })))
+}
+
+/// Revoke one of this user's sessions by id. Revoking the current
+/// session is allowed and behaves like signing out here.
+pub async fn revoke_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(session_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    let now = now_iso();
+    let revoked = {
+        let conn = state.db.lock();
+        let row: Option<(String, Option<String>)> = conn
+            .query_row(
+                "SELECT expires_at, revoked_at FROM user_sessions
+                 WHERE jti = ?1 AND user_id = ?2 AND org_id = ?3",
+                params![&session_id, &auth_user.id, &auth_user.org_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| ApiError::internal(format!("Failed reading session: {e}")))?;
+        let Some((expires_at, revoked_at)) = row else {
+            return Err(ApiError::not_found("Session not found"));
+        };
+        if revoked_at.is_none() {
+            let _ = conn.execute(
+                "UPDATE user_sessions SET revoked_at = ?1 WHERE jti = ?2",
+                params![&now, &session_id],
+            );
+            let _ = conn.execute(
+                "INSERT OR IGNORE INTO revoked_tokens
+                    (jti, org_id, user_id, expires_at, revoked_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    &session_id,
+                    &auth_user.org_id,
+                    &auth_user.id,
+                    &expires_at,
+                    &now
+                ],
+            );
+            let _ = append_audit_event(
+                &conn,
+                &auth_user.org_id,
+                Some(&auth_user.entity_id),
+                &auth_user.email,
+                "auth.session_revoke",
+                &session_id,
+                json!({ "current": session_id == auth_user.jti }),
+            );
+        }
+        revoked_at.is_none()
+    };
+    let mut resp_headers = HeaderMap::new();
+    if session_id == auth_user.jti
+        && let Ok(hv) = HeaderValue::from_str(&build_session_cookie(&state, "", 0))
+    {
+        resp_headers.insert(header::SET_COOKIE, hv);
+    }
+    Ok((
+        StatusCode::OK,
+        resp_headers,
+        Json(json!({ "ok": true, "revoked": revoked })),
+    ))
+}
+
+/// Sign out everywhere: bump the session generation so every token
+/// issued so far stops working at once, including this one and any
+/// issued before sessions were recorded, and clear the cookie here.
+pub async fn revoke_all_sessions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    {
+        let conn = state.db.lock();
+        conn.execute(
+            "UPDATE users SET token_version = token_version + 1, updated_at = ?1
+             WHERE id = ?2 AND org_id = ?3",
+            params![now_iso(), &auth_user.id, &auth_user.org_id],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed revoking sessions: {e}")))?;
+        revoke_recorded_sessions(&conn, &auth_user.id, None);
+        let _ = append_audit_event(
+            &conn,
+            &auth_user.org_id,
+            Some(&auth_user.entity_id),
+            &auth_user.email,
+            "auth.session_revoke_all",
+            &auth_user.id,
+            json!({}),
+        );
+    }
+    let mut resp_headers = HeaderMap::new();
+    if let Ok(hv) = HeaderValue::from_str(&build_session_cookie(&state, "", 0)) {
+        resp_headers.insert(header::SET_COOKIE, hv);
+    }
+    Ok((StatusCode::OK, resp_headers, Json(json!({ "ok": true }))))
 }
 
 pub async fn me(
@@ -1001,10 +1222,8 @@ pub async fn create_user(
         ));
     }
     let role = Role::parse(&req.role).map_err(ApiError::bad_request)?;
-    let email = req.email.trim().to_ascii_lowercase();
-    if !email.contains('@') {
-        return Err(ApiError::bad_request("Valid email is required"));
-    }
+    let email =
+        validate_email(&req.email).map_err(|_| ApiError::bad_request("Valid email is required"))?;
     let password_hash = hash_password_async(req.password.clone())
         .await
         .map_err(ApiError::bad_request)?;
@@ -1133,6 +1352,7 @@ pub async fn update_user(
             ],
         )
         .map_err(|e| ApiError::internal(format!("Failed updating user password: {e}")))?;
+        revoke_recorded_sessions(&conn, &target_id, None);
         let _ = append_audit_event(
             &conn,
             &auth_user.org_id,

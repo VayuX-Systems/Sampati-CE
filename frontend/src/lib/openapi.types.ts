@@ -95,18 +95,25 @@ export interface DemoStatus {
 }
 
 export interface DemoSession {
-  access_token: string;
-  token_type: string;
   user: User;
   summary: DemoSeedSummary;
 }
 
 export interface LoginResponse {
-  access_token: string;
-  token_type: string;
   /** When the issued session ends, so the UI can warn before expiry. */
   session_expires_at?: string;
   user: User;
+}
+
+/** One live sign-in session, from GET /v1/auth/sessions. */
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  client_ip?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
 }
 
 export interface AuditEvent {

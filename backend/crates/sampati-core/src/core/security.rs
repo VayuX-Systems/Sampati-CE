@@ -65,10 +65,210 @@ pub struct TokenClaims {
     pub exp: i64,
 }
 
-pub fn hash_password(password: &str) -> Result<String, String> {
-    if password.len() < 10 {
-        return Err("Password must be at least 10 characters long".to_string());
+/// Shortest and longest passwords accepted. The maximum stops a
+/// multi-megabyte "password" from turning Argon2 into a memory/CPU
+/// exhaustion vector; 128 characters is far beyond any real passphrase.
+pub const PASSWORD_MIN_CHARS: usize = 10;
+pub const PASSWORD_MAX_CHARS: usize = 128;
+
+/// Passwords that appear at the top of every credential-stuffing list.
+/// Compared case-insensitively, and again after stripping trailing
+/// digits/punctuation, so `Password123!` is rejected as well as
+/// `password`. A passphrase that merely contains one of these words
+/// (for example `correct horse battery staple`) is not rejected.
+const COMMON_PASSWORDS: &[&str] = &[
+    "password",
+    "passw0rd",
+    "password1",
+    "1234567890",
+    "123456789",
+    "12345678",
+    "1234567",
+    "123456",
+    "qwerty",
+    "qwerty123",
+    "qwertyuiop",
+    "abc123",
+    "abcd1234",
+    "111111",
+    "123123",
+    "admin",
+    "admin123",
+    "administrator",
+    "letmein",
+    "welcome",
+    "welcome123",
+    "login",
+    "iloveyou",
+    "monkey",
+    "dragon",
+    "football",
+    "baseball",
+    "sunshine",
+    "master",
+    "shadow",
+    "superman",
+    "batman",
+    "trustno1",
+    "starwars",
+    "whatever",
+    "freedom",
+    "hello123",
+    "world123",
+    "secret",
+    "secret123",
+    "changeme",
+    "default",
+    "sampati",
+    "sampati123",
+    "india123",
+    "bharat123",
+    "krishna",
+    "ganesh",
+    "shiva123",
+    "omnamahshivaya",
+    "computer",
+    "internet",
+    "samsung",
+    "google123",
+    "facebook",
+    "instagram",
+    "whatsapp",
+    "youtube",
+    "password123",
+    "pass123",
+    "test1234",
+    "demo1234",
+    "guest123",
+    "user1234",
+    "root1234",
+    "toor1234",
+    "p@ssw0rd",
+    "p@ssword",
+    "qazwsx",
+    "zxcvbnm",
+    "asdfghjkl",
+    "1q2w3e4r",
+    "1qaz2wsx",
+    "123qwe",
+    "qwe123",
+    "123abc",
+    "a123456",
+    "aa123456",
+    "abcd123",
+    "football1",
+    "charlie",
+    "thomas",
+    "jordan",
+    "michael",
+    "hunter",
+    "buster",
+    "soccer",
+    "hockey",
+    "killer",
+    "george",
+    "crazy",
+    "pepper",
+    "ginger",
+    "marlboro",
+    "diamond",
+    "golden",
+    "silver",
+    "bronze",
+    "copper",
+    "ironman",
+    "avengers",
+    "naruto",
+    "pokemon",
+    "lol12345",
+    "password2024",
+    "password2025",
+    "password2026",
+];
+
+/// Validate a new password against the password policy. Every path
+/// that sets a password (bootstrap, create user, change, admin reset,
+/// CLI reset) hashes through `hash_password`, so enforcing here covers
+/// all of them.
+pub fn validate_password(password: &str) -> Result<(), String> {
+    let chars = password.chars().count();
+    if chars < PASSWORD_MIN_CHARS {
+        return Err(format!(
+            "Password must be at least {PASSWORD_MIN_CHARS} characters long"
+        ));
     }
+    if chars > PASSWORD_MAX_CHARS {
+        return Err(format!(
+            "Password must be at most {PASSWORD_MAX_CHARS} characters long"
+        ));
+    }
+    let lowered = password.to_ascii_lowercase();
+    let base = lowered.trim_end_matches(|c: char| !c.is_ascii_alphabetic());
+    if COMMON_PASSWORDS.contains(&lowered.as_str()) || COMMON_PASSWORDS.contains(&base) {
+        return Err(
+            "That password is too common. Choose a longer passphrase that is not a common password"
+                .to_string(),
+        );
+    }
+    let mut distinct = std::collections::HashSet::new();
+    for c in password.chars() {
+        distinct.insert(c);
+    }
+    if distinct.len() < 4 {
+        return Err("Password is too repetitive. Use a longer, varied passphrase".to_string());
+    }
+    Ok(())
+}
+
+/// Normalise and validate an email address. Deliberately stricter
+/// than "contains an @": exactly one @, a sane local part, and a
+/// domain of DNS labels ending in an alphabetic TLD, so a typo at
+/// first-run setup cannot create an admin account nobody can sign
+/// in to. Returns the trimmed, lowercased address.
+pub fn validate_email(raw: &str) -> Result<String, String> {
+    let email = raw.trim().to_ascii_lowercase();
+    let invalid = || "Valid email address is required".to_string();
+    if email.len() > 254 || email.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(invalid());
+    }
+    let mut parts = email.split('@');
+    let (Some(local), Some(domain), None) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(invalid());
+    };
+    if local.is_empty()
+        || local.len() > 64
+        || local.starts_with('.')
+        || local.ends_with('.')
+        || local.contains("..")
+        || !local
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".!#$%&'*+/=?^_`{|}~-".contains(c))
+    {
+        return Err(invalid());
+    }
+    let labels: Vec<&str> = domain.split('.').collect();
+    if labels.len() < 2 {
+        return Err(invalid());
+    }
+    for label in &labels {
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return Err(invalid());
+        }
+    }
+    let tld = labels.last().copied().unwrap_or_default();
+    if tld.len() < 2 || !tld.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Err(invalid());
+    }
+    Ok(email)
+}
+
+pub fn hash_password(password: &str) -> Result<String, String> {
+    validate_password(password)?;
     let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
         .hash_password(password.as_bytes(), &salt)
