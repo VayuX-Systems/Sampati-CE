@@ -551,7 +551,8 @@ write_env_file() {
   # Shared secret between the dashboard proxy and the API, so
   # forwarded client-address headers cannot be spoofed by a client
   # that reaches either service directly.
-  local proxy_secret="$(gen_base64_secret 32)"
+  local proxy_secret
+  proxy_secret="$(gen_base64_secret 32)"
 
   local mkt_enabled="true"
   local mkt_url="$DEFAULT_MKT_URL"
