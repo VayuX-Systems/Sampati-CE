@@ -1,54 +1,88 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, RotateCcw, Search, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { FindingDrawer } from "@/components/FindingDrawer";
+import { PaginationControls } from "@/components/PaginationControls";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import type { Finding, User } from "@/lib/openapi.types";
 
 function FindingsWorkbenchInner() {
   const searchParams = useSearchParams();
   const { hasRole } = useAuth();
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [total, setTotal] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
+  const [frameworks, setFrameworks] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "");
   const [severityFilter, setSeverityFilter] = useState(searchParams.get("severity") || "");
   const [frameworkFilter, setFrameworkFilter] = useState(searchParams.get("framework") || "");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [sort, setSort] = useState("severity");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
 
-  const load = async () => {
+  // Debounce search so typing does not fire a request per keystroke; the
+  // search itself runs server-side across the whole dataset.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    api.listUsers().then(setUsers).catch(() => setUsers([]));
+    api
+      .listFrameworks()
+      .then((rows) => setFrameworks(rows.map((r) => r.framework).sort()))
+      .catch(() => setFrameworks([]));
+  }, []);
+
+  const load = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
       setError(null);
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       if (severityFilter) params.set("severity", severityFilter);
       if (frameworkFilter) params.set("framework", frameworkFilter);
-      if (search.trim()) params.set("search", search.trim());
-      const [rows, userList] = await Promise.all([api.listFindings(params), api.listUsers()]);
-      setFindings(rows);
-      setUsers(userList);
+      if (appliedSearch) params.set("search", appliedSearch);
+      params.set("sort", sort);
+      params.set("limit", String(pageSize));
+      params.set("offset", String(pageOffset(page, pageSize)));
+      const result = await api.listFindings(params);
+      if (seq !== requestSeq.current) return;
+      setFindings(result.items);
+      setTotal(result.total);
+      const clamped = clampPage(page, pageSize, result.total);
+      if (clamped !== page) setPage(clamped);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(err instanceof Error ? err.message : t("findings.loadFailed"));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  };
+  }, [statusFilter, severityFilter, frameworkFilter, appliedSearch, sort, page, pageSize]);
 
   useEffect(() => {
     load();
-  }, [statusFilter, severityFilter, frameworkFilter, search]);
+  }, [load]);
 
-  const frameworks = Array.from(new Set(findings.map((f) => f.framework))).sort();
   const userById = new Map(users.map((u) => [u.id, u.full_name]));
   const hasFilters = Boolean(statusFilter || severityFilter || frameworkFilter || search.trim());
 
@@ -57,6 +91,12 @@ function FindingsWorkbenchInner() {
     setSeverityFilter("");
     setFrameworkFilter("");
     setSearch("");
+    setPage(1);
+  };
+
+  const filterChanged = (apply: () => void) => {
+    apply();
+    setPage(1);
   };
 
   return (
@@ -69,10 +109,10 @@ function FindingsWorkbenchInner() {
             </h1>
             <span
               aria-live="polite"
-              aria-label={t("findings.countLabel").replace("{count}", () => String(findings.length))}
+              aria-label={t("findings.countLabel").replace("{count}", () => String(total))}
               className="tabular-nums rounded-full bg-surface-strong px-2.5 py-0.5 text-xs font-bold text-primary"
             >
-              {findings.length}
+              {total}
             </span>
           </div>
           <p className="mt-1 text-sm text-muted">{t("findings.subtitle")}</p>
@@ -97,7 +137,7 @@ function FindingsWorkbenchInner() {
         <select
           aria-label={t("findings.statusFilterLabel")}
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => filterChanged(() => setStatusFilter(e.target.value))}
           className="rounded-xl border border-line-strong bg-card px-3 py-2 text-sm font-medium text-primary"
         >
           <option value="">{t("findings.allStatuses")}</option>
@@ -109,7 +149,7 @@ function FindingsWorkbenchInner() {
         <select
           aria-label={t("findings.severityFilterLabel")}
           value={severityFilter}
-          onChange={(e) => setSeverityFilter(e.target.value)}
+          onChange={(e) => filterChanged(() => setSeverityFilter(e.target.value))}
           className="rounded-xl border border-line-strong bg-card px-3 py-2 text-sm font-medium text-primary"
         >
           <option value="">{t("findings.allSeverities")}</option>
@@ -121,7 +161,7 @@ function FindingsWorkbenchInner() {
         <select
           aria-label={t("findings.frameworkFilterLabel")}
           value={frameworkFilter}
-          onChange={(e) => setFrameworkFilter(e.target.value)}
+          onChange={(e) => filterChanged(() => setFrameworkFilter(e.target.value))}
           className="rounded-xl border border-line-strong bg-card px-3 py-2 text-sm font-medium text-primary"
         >
           <option value="">{t("findings.allFrameworks")}</option>
@@ -130,6 +170,17 @@ function FindingsWorkbenchInner() {
               {fw}
             </option>
           ))}
+        </select>
+        <select
+          aria-label={t("findings.sortLabel")}
+          value={sort}
+          onChange={(e) => filterChanged(() => setSort(e.target.value))}
+          className="rounded-xl border border-line-strong bg-card px-3 py-2 text-sm font-medium text-primary"
+        >
+          <option value="severity">{t("findings.sortSeverity")}</option>
+          <option value="last_seen">{t("findings.sortLastSeen")}</option>
+          <option value="first_seen">{t("findings.sortFirstSeen")}</option>
+          <option value="control_id">{t("findings.sortControl")}</option>
         </select>
         {hasFilters && (
           <button
@@ -167,126 +218,68 @@ function FindingsWorkbenchInner() {
         </div>
       ) : (
         <>
-          {/* Mobile responsive card stack (prevents table overflow below md) */}
-          <div className="mt-5 space-y-3 md:hidden">
+          {/* One responsive list: each finding is rendered exactly once,
+              as a card on small screens and a row on larger ones. */}
+          <ul
+            aria-label={t("findings.tableCaption")}
+            className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card"
+          >
             {findings.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setSelectedId(f.id)}
-                className="block w-full rounded-2xl border border-line bg-card p-4 text-left shadow-card transition active:scale-[0.99]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-mono text-xs font-bold text-primary">
+              <li key={f.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(f.id)}
+                  aria-label={t("findings.viewDetailsLabel").replace(
+                    /\{(controlId|title|resource)\}/g,
+                    (_, name: string) => {
+                      const values: Record<string, string> = {
+                        controlId: String(f.control_id),
+                        title: String(f.control_title),
+                        resource: String(f.resource_id),
+                      };
+                      return values[name];
+                    }
+                  )}
+                  className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition hover:bg-surface-muted/50 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto_minmax(0,1fr)_auto_auto] md:items-center md:gap-4"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-mono text-xs font-bold text-primary">
                       {f.control_id} · {f.framework}
-                    </div>
-                    <div className="mt-0.5 text-sm font-semibold text-primary">
+                    </span>
+                    <span className="mt-0.5 block text-sm font-semibold text-primary">
                       {f.control_title}
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                </div>
-
-                <div className="mt-2 truncate rounded-md bg-surface-muted px-2 py-1 font-mono text-[11px] text-primary">
-                  {f.resource_id}
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                    </span>
+                  </span>
+                  <code className="min-w-0 truncate rounded bg-surface-muted px-2 py-0.5 font-mono text-xs text-primary">
+                    {f.resource_id}
+                  </code>
+                  <span className="flex items-center gap-2">
                     <StatusBadge status={f.status} />
                     <SeverityBadge severity={f.severity} />
-                  </div>
-                  <span className="text-[11px] text-muted">
-                    {f.owner_user_id ? userById.get(f.owner_user_id) || t("findings.assigned") : t("commonControls.unassigned")}
                   </span>
-                </div>
-              </button>
+                  <span className="text-xs font-medium text-primary">
+                    {f.owner_user_id
+                      ? userById.get(f.owner_user_id) || t("findings.assigned")
+                      : t("commonControls.unassigned")}
+                  </span>
+                  <span className="tabular-nums text-xs text-muted">
+                    {formatDateTime(currentLocale(), f.last_seen)}
+                  </span>
+                  <ChevronRight className="hidden h-4 w-4 text-muted md:block" aria-hidden="true" />
+                </button>
+              </li>
             ))}
-          </div>
-
-          {/* Desktop interactive data table */}
-          <div className="mt-5 hidden overflow-hidden rounded-2xl border border-line bg-card shadow-card md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">{t("findings.tableCaption")}</caption>
-                <thead className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-primary">
-                  <tr>
-                    <th scope="col" className="px-4 py-3.5">{t("findings.control")}</th>
-                    <th scope="col" className="px-4 py-3.5">{t("findings.resource")}</th>
-                    <th scope="col" className="px-4 py-3.5">{t("findings.status")}</th>
-                    <th scope="col" className="px-4 py-3.5">{t("findings.severityLabel")}</th>
-                    <th scope="col" className="px-4 py-3.5">{t("commonControls.owner")}</th>
-                    <th scope="col" className="px-4 py-3.5">{t("findings.lastSeen")}</th>
-                    <th scope="col" className="w-8 px-2 py-3.5">
-                      <span className="sr-only">{t("findings.details")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {findings.map((f) => (
-                    <tr
-                      key={f.id}
-                      onClick={() => setSelectedId(f.id)}
-                      className="group cursor-pointer transition hover:bg-surface-muted/50"
-                    >
-                      <td className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(f.id);
-                          }}
-                          aria-label={t("findings.viewDetailsLabel").replace(/\{(controlId|title|resource)\}/g, (_, name: string) => {
-                            const values: Record<string, string> = {
-                              controlId: String(f.control_id),
-                              title: String(f.control_title),
-                              resource: String(f.resource_id),
-                            };
-                            return values[name];
-                          })}
-                          className="block w-full rounded text-left"
-                        >
-                          <div className="font-mono text-xs font-bold text-primary">
-                            {f.control_id} · {f.framework}
-                          </div>
-                          <div className="mt-0.5 text-sm font-semibold text-primary">
-                            {f.control_title}
-                          </div>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <code className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs text-primary">
-                          {f.resource_id}
-                        </code>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <StatusBadge status={f.status} />
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <SeverityBadge severity={f.severity} />
-                      </td>
-                      <td className="px-4 py-3.5 text-xs font-medium text-primary">
-                        {f.owner_user_id ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 text-primary">
-                            {userById.get(f.owner_user_id) || t("findings.assigned")}
-                          </span>
-                        ) : (
-                          <span className="text-muted">{t("commonControls.unassigned")}</span>
-                        )}
-                      </td>
-                      <td className="tabular-nums px-4 py-3.5 text-xs text-muted">
-                        {formatDateTime(currentLocale(), f.last_seen)}
-                      </td>
-                      <td className="px-2 py-3.5 text-muted transition group-hover:text-primary">
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          </ul>
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </>
       )}
 

@@ -4,6 +4,8 @@ import type {
   AuditEvent,
   AuthStatus,
   Control,
+  ControlsSummary,
+  Paged,
   DemoSession,
   DemoStatus,
   EvidenceRecord,
@@ -86,7 +88,10 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     ...init,
     headers,
     credentials: "include",
-    cache: "no-store",
+    // No forced no-store: the server marks sensitive responses no-store
+    // itself, and paginated list GETs are private/no-cache with an ETag,
+    // so the browser revalidates instead of re-downloading every page.
+    cache: "default",
   });
   if (!resp.ok) {
     dropEndedDemoSession(resp.status, primary);
@@ -103,6 +108,57 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     return undefined as T;
   }
   return resp.json() as Promise<T>;
+}
+
+/**
+ * GET one page of a server-paginated list. The body stays a plain array;
+ * the matching total travels in X-Total-Count. Against an older server
+ * without those headers the page itself is the best total available.
+ */
+async function requestPaged<T>(path: string): Promise<Paged<T>> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(sessionHeaders(false))) {
+    headers.set(name, value);
+  }
+  const resp = await fetch(`${API_BASE}${path}`, {
+    headers,
+    credentials: "include",
+    cache: "default",
+  });
+  if (!resp.ok) {
+    dropEndedDemoSession(resp.status, false);
+    let detail = resp.statusText;
+    try {
+      const data = await resp.json();
+      detail = data.detail || detail;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiError(resp.status, String(detail));
+  }
+  const items = (await resp.json()) as T[];
+  const headerInt = (name: string, fallback: number) => {
+    const raw = resp.headers.get(name);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const limit = headerInt("x-limit", items.length);
+  const total = headerInt("x-total-count", items.length);
+  return {
+    items,
+    total,
+    limit,
+    offset: headerInt("x-offset", 0),
+    totalPages: headerInt(
+      "x-total-pages",
+      limit > 0 ? Math.ceil(total / limit) : 0
+    ),
+  };
+}
+
+function withQuery(path: string, params?: URLSearchParams): string {
+  const query = params?.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export async function downloadWithAuth(path: string, fallbackName: string): Promise<string> {
@@ -242,8 +298,10 @@ export const api = {
       `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
     ),
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
-  listControls: (framework?: string) =>
-    request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
+  listControls: (params?: URLSearchParams) =>
+    requestPaged<Control>(withQuery("/v1/controls", params)),
+  controlsSummary: (params?: URLSearchParams) =>
+    request<ControlsSummary>(withQuery("/v1/controls/summary", params)),
   // Common control layer. Same /v1 convention as every other route here;
   // responses are normalized so alternate envelope/field spellings and a
   // not-yet-deployed backend (404) degrade gracefully in the UI.
@@ -367,8 +425,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ field_name, new_value }),
     }),
-  listEvidence: () => request<EvidenceRecord[]>("/v1/evidence"),
-  listManualEvidence: () => request<ManualEvidence[]>("/v1/evidence/manual"),
+  listEvidence: (params?: URLSearchParams) =>
+    requestPaged<EvidenceRecord>(withQuery("/v1/evidence", params)),
+  listManualEvidence: (params?: URLSearchParams) =>
+    requestPaged<ManualEvidence>(withQuery("/v1/evidence/manual", params)),
   createManualEvidence: (body: {
     control_id: string;
     title: string;
@@ -379,8 +439,8 @@ export const api = {
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),
-  listFindings: (params: URLSearchParams) =>
-    request<Finding[]>(`/v1/findings${params.toString() ? `?${params.toString()}` : ""}`),
+  listFindings: (params?: URLSearchParams) =>
+    requestPaged<Finding>(withQuery("/v1/findings", params)),
   getFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}`),
   updateFinding: (id: string, body: { owner_user_id?: string | null; triage_note?: string }) =>
     request<Finding>(`/v1/findings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),

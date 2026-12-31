@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
+use crate::api::pagination::{MAX_EVIDENCE_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::core::audit::append_audit_event;
 use crate::core::demo::DEMO_UPLOAD_QUOTA_BYTES;
 use crate::core::pipeline::evaluate_controls_for_tenant;
@@ -23,13 +24,90 @@ use crate::db::{EvidenceRow, ManualEvidenceRow, now_iso, parse_dt, parse_opt_dt}
 pub struct EvidenceQuery {
     pub evidence_type: Option<String>,
     pub resource_id: Option<String>,
+    pub collection_status: Option<String>,
+    pub search: Option<String>,
+    /// Page size (default 50, max 500). `per_page` is an alias.
     pub limit: Option<i64>,
+    pub per_page: Option<i64>,
+    /// Rows to skip, so older evidence stays reachable past any page;
+    /// or use 1-based `page` with `per_page`/`limit`.
+    pub offset: Option<i64>,
+    pub page: Option<i64>,
+    /// collected_at (default, newest first) | evidence_type | resource_id
+    pub sort: Option<String>,
+    pub order: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ManualEvidenceQuery {
     pub control_id: Option<String>,
     pub common_control_id: Option<String>,
+    pub search: Option<String>,
+    pub limit: Option<i64>,
+    pub per_page: Option<i64>,
+    pub offset: Option<i64>,
+    pub page: Option<i64>,
+    /// created_at (default, newest first) | title | control_id
+    pub sort: Option<String>,
+    pub order: Option<String>,
+}
+
+fn evidence_order_by(sort: Option<&str>, order: Option<&str>) -> Result<String, ApiError> {
+    let sort = sort
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("collected_at");
+    let desc = match order.map(str::trim).filter(|v| !v.is_empty()) {
+        None => sort == "collected_at",
+        Some("desc") => true,
+        Some("asc") => false,
+        Some(other) => {
+            return Err(ApiError::bad_request(format!(
+                "order must be 'asc' or 'desc', got '{other}'"
+            )));
+        }
+    };
+    let dir = if desc { "DESC" } else { "ASC" };
+    let primary = match sort {
+        "collected_at" => format!("collected_at {dir}"),
+        "evidence_type" => format!("evidence_type {dir}"),
+        "resource_id" => format!("resource_id {dir}"),
+        other => {
+            return Err(ApiError::bad_request(format!(
+                "sort must be one of collected_at, evidence_type, resource_id; got '{other}'"
+            )));
+        }
+    };
+    Ok(format!("{primary}, collected_at DESC, id DESC"))
+}
+
+fn manual_order_by(sort: Option<&str>, order: Option<&str>) -> Result<String, ApiError> {
+    let sort = sort
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("created_at");
+    let desc = match order.map(str::trim).filter(|v| !v.is_empty()) {
+        None => sort == "created_at",
+        Some("desc") => true,
+        Some("asc") => false,
+        Some(other) => {
+            return Err(ApiError::bad_request(format!(
+                "order must be 'asc' or 'desc', got '{other}'"
+            )));
+        }
+    };
+    let dir = if desc { "DESC" } else { "ASC" };
+    let primary = match sort {
+        "created_at" => format!("created_at {dir}"),
+        "title" => format!("title {dir}"),
+        "control_id" => format!("control_id {dir}"),
+        other => {
+            return Err(ApiError::bad_request(format!(
+                "sort must be one of created_at, title, control_id; got '{other}'"
+            )));
+        }
+    };
+    Ok(format!("{primary}, created_at DESC, id DESC"))
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,44 +159,62 @@ pub async fn list_evidence(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<EvidenceQuery>,
-) -> Result<Json<Vec<EvidenceRow>>, ApiError> {
+) -> Result<(HeaderMap, Json<Vec<EvidenceRow>>), ApiError> {
     let user = authenticate(&state, &headers)?;
     let scope = user.scope();
-    let limit = q.limit.unwrap_or(200).clamp(1, 500);
-
+    let page = resolve_page(q.limit, q.offset, q.page, q.per_page, MAX_EVIDENCE_LIMIT)?;
+    let order_by = evidence_order_by(q.sort.as_deref(), q.order.as_deref())?;
     let conn = state.db.lock();
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at
-             FROM evidence WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY collected_at DESC LIMIT ?3",
-        )
-        .map_err(|e| ApiError::internal(format!("Failed querying evidence: {e}")))?;
-    let rows = stmt
-        .query_map(
-            params![&scope.org_id, &scope.entity_id, limit],
-            decode_evidence_row,
-        )
-        .map_err(|e| ApiError::internal(format!("Failed iterating evidence: {e}")))?;
 
-    let mut out = Vec::new();
-    for item in rows {
-        let ev = item.map_err(|e| ApiError::internal(format!("Evidence decode error: {e}")))?;
-        if let Some(ref et) = q.evidence_type
-            && !et.trim().is_empty()
-            && &ev.evidence_type != et
-        {
-            continue;
+    // Filters run in SQL before LIMIT: previously the newest `limit` rows
+    // were fetched first and filtered in memory, so matching older
+    // evidence was unreachable.
+    let mut where_sql = String::from("org_id = ? AND entity_id = ?");
+    let mut args: Vec<rusqlite::types::Value> =
+        vec![scope.org_id.clone().into(), scope.entity_id.clone().into()];
+    for (column, value) in [
+        ("evidence_type", clean(&q.evidence_type)),
+        ("resource_id", clean(&q.resource_id)),
+        ("collection_status", clean(&q.collection_status)),
+    ] {
+        if let Some(v) = value {
+            where_sql.push_str(&format!(" AND {column} = ?"));
+            args.push(v.into());
         }
-        if let Some(ref rid) = q.resource_id
-            && !rid.trim().is_empty()
-            && &ev.resource_id != rid
-        {
-            continue;
-        }
-        out.push(ev);
     }
-    Ok(Json(out))
+    if let Some(search) = clean(&q.search) {
+        let pattern = like_pattern(&search.to_ascii_lowercase());
+        where_sql.push_str(
+            " AND (LOWER(evidence_type) LIKE ? ESCAPE '\\' OR LOWER(resource_id) LIKE ? ESCAPE '\\' \
+              OR LOWER(resource_name) LIKE ? ESCAPE '\\' OR LOWER(source_plugin_id) LIKE ? ESCAPE '\\')",
+        );
+        for _ in 0..4 {
+            args.push(pattern.clone().into());
+        }
+    }
+
+    let total: i64 = conn
+        .query_row(
+            &format!("SELECT COUNT(*) FROM evidence WHERE {where_sql}"),
+            rusqlite::params_from_iter(args.iter()),
+            |r| r.get(0),
+        )
+        .map_err(|e| ApiError::internal(format!("Failed counting evidence: {e}")))?;
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at
+             FROM evidence WHERE {where_sql} ORDER BY {order_by} LIMIT ? OFFSET ?"
+        ))
+        .map_err(|e| ApiError::internal(format!("Failed querying evidence: {e}")))?;
+    args.push(page.limit.into());
+    args.push(page.offset.into());
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), decode_evidence_row)
+        .map_err(|e| ApiError::internal(format!("Failed iterating evidence: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Evidence decode error: {e}")))?;
+    Ok((page_headers(total, page), Json(rows)))
 }
 
 pub async fn get_evidence(
@@ -166,41 +262,58 @@ pub async fn list_manual_evidence(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<ManualEvidenceQuery>,
-) -> Result<Json<Vec<ManualEvidenceRow>>, ApiError> {
+) -> Result<(HeaderMap, Json<Vec<ManualEvidenceRow>>), ApiError> {
     let user = authenticate(&state, &headers)?;
     let scope = user.scope();
+    let page = resolve_page(q.limit, q.offset, q.page, q.per_page, MAX_EVIDENCE_LIMIT)?;
+    let order_by = manual_order_by(q.sort.as_deref(), q.order.as_deref())?;
     let conn = state.db.lock();
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id
-             FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY created_at DESC",
-        )
-        .map_err(|e| ApiError::internal(format!("Failed querying manual evidence: {e}")))?;
 
-    let rows = stmt
-        .query_map(params![&scope.org_id, &scope.entity_id], decode_manual_row)
-        .map_err(|e| ApiError::internal(format!("Failed iterating manual evidence: {e}")))?;
-
-    let mut out = Vec::new();
-    for item in rows {
-        let row =
-            item.map_err(|e| ApiError::internal(format!("Manual evidence decode error: {e}")))?;
-        if let Some(ref cid) = q.control_id
-            && !cid.trim().is_empty()
-            && &row.control_id != cid
-        {
-            continue;
+    let mut where_sql = String::from("org_id = ? AND entity_id = ?");
+    let mut args: Vec<rusqlite::types::Value> =
+        vec![scope.org_id.clone().into(), scope.entity_id.clone().into()];
+    for (column, value) in [
+        ("control_id", clean(&q.control_id)),
+        ("common_control_id", clean(&q.common_control_id)),
+    ] {
+        if let Some(v) = value {
+            where_sql.push_str(&format!(" AND {column} = ?"));
+            args.push(v.into());
         }
-        if let Some(ref ccid) = q.common_control_id
-            && !ccid.trim().is_empty()
-            && row.common_control_id.as_deref() != Some(ccid.trim())
-        {
-            continue;
-        }
-        out.push(row);
     }
-    Ok(Json(out))
+    if let Some(search) = clean(&q.search) {
+        let pattern = like_pattern(&search.to_ascii_lowercase());
+        where_sql.push_str(
+            " AND (LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(control_id) LIKE ? ESCAPE '\\' \
+              OR LOWER(document_ref) LIKE ? ESCAPE '\\' OR LOWER(summary) LIKE ? ESCAPE '\\')",
+        );
+        for _ in 0..4 {
+            args.push(pattern.clone().into());
+        }
+    }
+
+    let total: i64 = conn
+        .query_row(
+            &format!("SELECT COUNT(*) FROM manual_evidence_uploads WHERE {where_sql}"),
+            rusqlite::params_from_iter(args.iter()),
+            |r| r.get(0),
+        )
+        .map_err(|e| ApiError::internal(format!("Failed counting manual evidence: {e}")))?;
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id
+             FROM manual_evidence_uploads WHERE {where_sql} ORDER BY {order_by} LIMIT ? OFFSET ?"
+        ))
+        .map_err(|e| ApiError::internal(format!("Failed querying manual evidence: {e}")))?;
+    args.push(page.limit.into());
+    args.push(page.offset.into());
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), decode_manual_row)
+        .map_err(|e| ApiError::internal(format!("Failed iterating manual evidence: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Manual evidence decode error: {e}")))?;
+    Ok((page_headers(total, page), Json(rows)))
 }
 
 pub async fn create_manual_evidence(

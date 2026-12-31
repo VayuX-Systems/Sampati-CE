@@ -112,7 +112,7 @@ test("finding row accessibility labels preserve backend titles and resource iden
     message("app/findings/page.tsx", "findings.viewDetailsLabel", { f }),
     `View details for ${f.control_id} ${f.control_title} on ${f.resource_id}`,
   );
-  assert.equal(message("app/findings/page.tsx", "findings.countLabel", { findings: [1, 2] }), "2 findings");
+  assert.equal(message("app/findings/page.tsx", "findings.countLabel", { total: 2 }), "2 findings");
 });
 
 test("evidence upload and download notices preserve filenames and control identifiers", () => {

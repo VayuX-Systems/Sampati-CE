@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS evidence (
 CREATE INDEX IF NOT EXISTS ix_evidence_tenant_type ON evidence(org_id, entity_id, evidence_type);
 CREATE INDEX IF NOT EXISTS ix_evidence_resource ON evidence(org_id, entity_id, resource_id);
 CREATE INDEX IF NOT EXISTS ix_evidence_collected_at ON evidence(collected_at);
+CREATE INDEX IF NOT EXISTS ix_evidence_tenant_collected ON evidence(org_id, entity_id, collected_at DESC, id DESC);
 
 CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
 BEFORE UPDATE ON evidence
@@ -128,6 +129,7 @@ CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_control ON manual_evidence_uploads(org_id, entity_id, control_id);
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_created ON manual_evidence_uploads(org_id, entity_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS controls (
     id TEXT PRIMARY KEY,
@@ -151,6 +153,7 @@ CREATE TABLE IF NOT EXISTS controls (
     UNIQUE(framework, framework_version, control_id)
 );
 CREATE INDEX IF NOT EXISTS ix_controls_framework ON controls(framework);
+CREATE INDEX IF NOT EXISTS ix_controls_framework_control ON controls(framework, control_id, id);
 
 CREATE TABLE IF NOT EXISTS findings (
     id TEXT PRIMARY KEY,
@@ -177,6 +180,8 @@ CREATE TABLE IF NOT EXISTS findings (
 );
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_status ON findings(org_id, entity_id, status);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework ON findings(org_id, entity_id, framework);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_severity ON findings(org_id, entity_id, severity, control_id);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_last_seen ON findings(org_id, entity_id, last_seen DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS finding_history (
     id TEXT PRIMARY KEY,

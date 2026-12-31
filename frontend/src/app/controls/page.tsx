@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpenCheck, ChevronDown, Layers, Search, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -9,18 +9,17 @@ import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import {
   NO_REQUIREMENT,
-  groupByRequirement,
-  mappedFrameworks,
+  mappedFrameworksFromCoverage,
   requirementLabel,
-  searchControls,
-  summarizeMapping,
-  type RequirementGroup,
+  type RequirementCoverageLike,
 } from "@/lib/control-mapping";
+import { PaginationControls } from "@/components/PaginationControls";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import {
   mappedCommonControlsByRow,
   rowMappingKey,
 } from "@/lib/common-controls";
-import type { Control, MappingSuggestionResponse } from "@/lib/openapi.types";
+import type { Control, ControlsSummary, MappingSuggestionResponse, RequirementCoverage } from "@/lib/openapi.types";
 
 type RowCommonControls = Map<string, Array<{ id: string; title: string }>>;
 
@@ -35,14 +34,14 @@ const GROUP_PREVIEW_SIZE = 25;
 
 function ControlCard({
   control: c,
-  allGroups,
+  coverage,
   rowCommonControls,
 }: {
   control: Control;
-  allGroups: RequirementGroup[];
+  coverage: RequirementCoverageLike[];
   rowCommonControls: RowCommonControls;
 }) {
-  const mapped = mappedFrameworks(c, allGroups);
+  const mapped = mappedFrameworksFromCoverage(c, coverage);
   // Only shown when the server actually returned row-level mapping data;
   // missing data must never read as "not yet mapped".
   const commonControls = rowCommonControls.get(rowMappingKey(c.framework, c.control_id));
@@ -158,18 +157,50 @@ function ControlCard({
 
 function RequirementCard({
   group,
-  allGroups,
+  coverage,
   rowCommonControls,
+  filterParams,
 }: {
-  group: RequirementGroup;
-  allGroups: RequirementGroup[];
+  group: RequirementCoverage;
+  coverage: RequirementCoverageLike[];
   rowCommonControls: RowCommonControls;
+  /** Active framework/search filters, so group members match the page. */
+  filterParams: URLSearchParams;
 }) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? group.controls : group.controls.slice(0, GROUP_PREVIEW_SIZE);
-  const hidden = group.controls.length - shown.length;
+  const [members, setMembers] = useState<Control[]>([]);
+  const [total, setTotal] = useState(group.control_count);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // Members are fetched one page at a time, only when the group is
+  // opened: rendering every control card up front is what made large
+  // catalogues crawl.
+  const loadMore = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams(filterParams);
+      params.set("requirement", group.requirement);
+      params.set("limit", String(GROUP_PREVIEW_SIZE));
+      params.set("offset", String(members.length));
+      const result = await api.listControls(params);
+      setMembers((prev) => [...prev, ...result.items]);
+      setTotal(result.total);
+      setLoaded(true);
+    } catch {
+      setLoaded(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [filterParams, group.requirement, members.length]);
+
+  const hidden = Math.max(0, total - members.length);
   return (
-    <details className="group/req overflow-hidden rounded-2xl border border-line bg-card shadow-card transition hover:border-line">
+    <details
+      className="group/req overflow-hidden rounded-2xl border border-line bg-card shadow-card transition hover:border-line"
+      onToggle={(e) => {
+        if ((e.target as HTMLDetailsElement).open && !loaded && !loading) void loadMore();
+      }}
+    >
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="font-bold text-primary">{requirementLabel(group.requirement, t("controls.noEvidenceRequirement"))}</span>
@@ -179,8 +210,8 @@ function RequirementCard({
             </span>
           )}
           <span className="tabular-nums text-xs text-muted">
-            {group.controls.length}{" "}
-            {plural(group.controls.length, "controls.controlOne", "controls.controlsShort")} ·{" "}
+            {group.control_count}{" "}
+            {plural(group.control_count, "controls.controlOne", "controls.controlsShort")} ·{" "}
             {group.frameworks.length}{" "}
             {plural(group.frameworks.length, "controls.frameworkOne", "controls.frameworksShort")}
           </span>
@@ -201,19 +232,20 @@ function RequirementCard({
         </div>
       </summary>
       <div className="space-y-2.5 border-t border-line bg-surface-muted p-4">
-        {shown.map((c) => (
+        {members.map((c) => (
           <ControlCard
             key={c.id}
             control={c}
-            allGroups={allGroups}
+            coverage={coverage}
             rowCommonControls={rowCommonControls}
           />
         ))}
         {hidden > 0 && (
           <button
             type="button"
-            onClick={() => setShowAll(true)}
-            className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong"
+            disabled={loading}
+            onClick={() => void loadMore()}
+            className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong disabled:opacity-60"
           >
             {t("controls.showRemaining").replace("{count}", String(hidden))}
           </button>
@@ -225,15 +257,22 @@ function RequirementCard({
 
 export default function ControlsPage() {
   const [controls, setControls] = useState<Control[]>([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState<ControlsSummary | null>(null);
+  const [frameworks, setFrameworks] = useState<string[]>([]);
   const [frameworkFilter, setFrameworkFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [view, setView] = useState<ViewMode>("controls");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [policyText, setPolicyText] = useState("");
   const [suggestions, setSuggestions] = useState<MappingSuggestionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rowCommonControls, setRowCommonControls] = useState<RowCommonControls>(new Map());
+  const requestSeq = useRef(0);
 
   useEffect(() => {
     // Best-effort: the framework view must keep working when the
@@ -242,33 +281,59 @@ export default function ControlsPage() {
       .listCommonControlsRaw()
       .then((payload) => setRowCommonControls(mappedCommonControlsByRow(payload)))
       .catch(() => setRowCommonControls(new Map()));
+    api
+      .listFrameworks()
+      .then((rows) => setFrameworks(rows.map((r) => r.framework).sort()))
+      .catch(() => setFrameworks([]));
   }, []);
+
+  // Debounce search; filtering itself happens server-side across the
+  // whole catalogue, one page at a time.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filterParams = useCallback(() => {
+    const params = new URLSearchParams();
+    if (frameworkFilter) params.set("framework", frameworkFilter);
+    if (appliedSearch) params.set("search", appliedSearch);
+    return params;
+  }, [frameworkFilter, appliedSearch]);
 
   useEffect(() => {
-    api
-      .listControls()
-      .then(setControls)
-      .catch((err) => setError(err instanceof Error ? err.message : t("controls.loadFailed")))
-      .finally(() => setLoading(false));
-  }, []);
+    const seq = ++requestSeq.current;
+    const params = filterParams();
+    params.set("limit", String(pageSize));
+    params.set("offset", String(pageOffset(page, pageSize)));
+    Promise.all([api.listControls(params), api.controlsSummary(filterParams())])
+      .then(([result, summaryResult]) => {
+        if (seq !== requestSeq.current) return;
+        setControls(result.items);
+        setTotal(result.total);
+        setSummary(summaryResult);
+        const clamped = clampPage(page, pageSize, result.total);
+        if (clamped !== page) setPage(clamped);
+      })
+      .catch((err) => {
+        if (seq === requestSeq.current) {
+          setError(err instanceof Error ? err.message : t("controls.loadFailed"));
+        }
+      })
+      .finally(() => {
+        if (seq === requestSeq.current) setLoading(false);
+      });
+  }, [filterParams, page, pageSize]);
 
-  const deferredSearch = useDeferredValue(search);
-  const frameworks = useMemo(
-    () => Array.from(new Set(controls.map((c) => c.framework))).sort(),
-    [controls]
-  );
-  // Mapping is always worked out over every synced control, so a control still
-  // shows the other frameworks it shares evidence with while a filter is on.
-  const allGroups = useMemo(() => groupByRequirement(controls), [controls]);
-  const visible = useMemo(() => {
-    const inFramework = frameworkFilter
-      ? controls.filter((c) => c.framework === frameworkFilter)
-      : controls;
-    return searchControls(inFramework, deferredSearch);
-  }, [controls, frameworkFilter, deferredSearch]);
-  const visibleGroups = useMemo(() => groupByRequirement(visible), [visible]);
-  const summary = useMemo(() => summarizeMapping(visible, controls), [visible, controls]);
-  const filtered = Boolean(frameworkFilter || deferredSearch.trim());
+  // Mapping coverage is computed server-side over every synced control,
+  // so a control still shows the other frameworks it shares evidence
+  // with while a filter is on, without downloading the catalogue.
+  const coverage = summary?.requirement_coverage ?? [];
+  const visibleGroups = summary?.requirements ?? [];
+  const filtered = Boolean(frameworkFilter || appliedSearch);
 
   const handleSuggest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,7 +358,7 @@ export default function ControlsPage() {
               {t("controls.title")}
             </h1>
             <span className="tabular-nums rounded-full bg-surface-strong px-2.5 py-0.5 text-xs font-bold text-primary">
-              {visible.length}
+              {total}
             </span>
           </div>
           <p className="mt-1 text-sm text-muted">{t("controls.subtitle")}</p>
@@ -304,7 +369,7 @@ export default function ControlsPage() {
         <select
           aria-label={t("controls.frameworkFilterLabel")}
           value={frameworkFilter}
-          onChange={(e) => setFrameworkFilter(e.target.value)}
+          onChange={(e) => { setFrameworkFilter(e.target.value); setPage(1); }}
           className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm font-medium text-primary shadow-2xs"
         >
           <option value="">{t("findings.allFrameworks")}</option>
@@ -360,21 +425,21 @@ export default function ControlsPage() {
             ))}
           </div>
         </div>
-        {!loading && controls.length > 0 && (
+        {!loading && summary && summary.total > 0 && (
           <dl
             aria-live="polite"
             className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted"
           >
             {(
               [
-                [summary.controls, filtered ? "controls.summaryMatching" : "controls.summaryControls"],
+                [summary.total, filtered ? "controls.summaryMatching" : "controls.summaryControls"],
                 [
-                  summary.frameworks,
-                  summary.frameworks === 1 ? "controls.frameworkOne" : "controls.summaryFrameworks",
+                  summary.distinct_frameworks,
+                  summary.distinct_frameworks === 1 ? "controls.frameworkOne" : "controls.summaryFrameworks",
                 ],
-                [summary.requirements, "controls.summaryRequirements"],
-                [summary.sharedRequirements, "controls.summaryShared"],
-                [summary.controlsOnSharedRequirements, "controls.summarySharedControls"],
+                [summary.distinct_requirements, "controls.summaryRequirements"],
+                [summary.shared_requirements, "controls.summaryShared"],
+                [summary.controls_on_shared_requirements, "controls.summarySharedControls"],
               ] as const
             ).map(([value, label]) => (
               <div key={label} className="flex items-baseline gap-1.5">
@@ -466,12 +531,12 @@ export default function ControlsPage() {
           Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-14 animate-pulse rounded-2xl bg-card" />
           ))
-        ) : controls.length === 0 ? (
+        ) : total === 0 && !filtered ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
             <BookOpenCheck className="h-8 w-8 text-faint" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-muted">{t("controls.noControls")}</p>
           </div>
-        ) : visible.length === 0 ? (
+        ) : total === 0 ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
             <Search className="h-8 w-8 text-faint" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-muted">{t("controls.noMatches")}</p>
@@ -480,6 +545,7 @@ export default function ControlsPage() {
               onClick={() => {
                 setSearch("");
                 setFrameworkFilter("");
+                setPage(1);
               }}
               className="mt-3 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong"
             >
@@ -489,21 +555,34 @@ export default function ControlsPage() {
         ) : view === "requirements" ? (
           visibleGroups.map((group) => (
             <RequirementCard
-              key={group.requirement || "none"}
+              key={`${frameworkFilter}|${appliedSearch}|${group.requirement || "none"}`}
               group={group}
-              allGroups={allGroups}
+              coverage={coverage}
               rowCommonControls={rowCommonControls}
+              filterParams={filterParams()}
             />
           ))
         ) : (
-          visible.map((c) => (
-            <ControlCard
-              key={c.id}
-              control={c}
-              allGroups={allGroups}
-              rowCommonControls={rowCommonControls}
+          <>
+            {controls.map((c) => (
+              <ControlCard
+                key={c.id}
+                control={c}
+                coverage={coverage}
+                rowCommonControls={rowCommonControls}
+              />
+            ))}
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
             />
-          ))
+          </>
         )}
       </div>
     </AppShell>

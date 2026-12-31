@@ -1,9 +1,14 @@
-use axum::body::Body;
+use std::io::Write;
+
+use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::{HeaderName, HeaderValue, Method, Request, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::api::AppState;
@@ -23,6 +28,115 @@ fn extract_origin_from_headers(headers: &axum::http::HeaderMap) -> Option<String
         }
     }
     None
+}
+
+/// Dashboard list/overview GETs whose JSON may be compressed and
+/// revalidated with an ETag. Everything else under /v1/ stays no-store:
+/// auth, secrets and downloads are never cached or compressed here.
+fn is_cacheable_list_get(method: &Method, path: &str) -> bool {
+    method == Method::GET
+        && matches!(
+            path,
+            "/v1/findings"
+                | "/v1/controls"
+                | "/v1/controls/summary"
+                | "/v1/evidence"
+                | "/v1/evidence/manual"
+                | "/v1/overview"
+                | "/v1/frameworks"
+        )
+}
+
+const COMPRESS_MIN_BYTES: usize = 1024;
+const COMPRESS_MAX_BYTES: usize = 32 * 1024 * 1024;
+
+fn accepts_gzip(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(',').any(|part| {
+                let mut pieces = part.trim().split(';');
+                let coding = pieces.next().unwrap_or("").trim();
+                // Honour an explicit q=0 refusal.
+                let refused = pieces.any(|p| {
+                    let p = p.trim();
+                    p == "q=0" || p == "q=0.0" || p == "q=0.00" || p == "q=0.000"
+                });
+                (coding.eq_ignore_ascii_case("gzip") || coding == "*") && !refused
+            })
+        })
+}
+
+/// Add ETag revalidation and gzip compression to a cacheable JSON list
+/// response. The ETag is over the uncompressed body, so it is stable
+/// whether or not the client accepts gzip. `private, no-cache` means a
+/// browser may store the body but must revalidate before reuse, so a
+/// mutation is never hidden by a stale copy: the handler (and its auth
+/// check) runs first, and only an unchanged body earns a 304.
+async fn compress_and_revalidate(
+    response: Response,
+    if_none_match: Option<&str>,
+    gzip_ok: bool,
+) -> Response {
+    if response.status() != StatusCode::OK
+        || response.headers().contains_key(header::CONTENT_ENCODING)
+        || !response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.starts_with("application/json"))
+    {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    let Ok(bytes) = to_bytes(body, COMPRESS_MAX_BYTES).await else {
+        // Too large to buffer safely; serve it untouched is no longer
+        // possible once consumed, so fail closed with a plain 500.
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(json!({ "detail": "Response too large" })),
+        )
+            .into_response();
+    };
+    let etag = format!("W/\"{}\"", hex::encode(Sha256::digest(&bytes)));
+    parts.headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-cache"),
+    );
+    parts.headers.insert(
+        header::VARY,
+        HeaderValue::from_static("Accept-Encoding, Authorization, Cookie, X-Sampati-Workspace"),
+    );
+    if let Ok(v) = HeaderValue::from_str(&etag) {
+        parts.headers.insert(header::ETAG, v);
+    }
+    let fresh = if_none_match.is_some_and(|v| {
+        v.split(',').any(|candidate| {
+            let candidate = candidate.trim();
+            candidate == "*" || candidate == etag || candidate == etag.trim_start_matches("W/")
+        })
+    });
+    if fresh {
+        parts.status = StatusCode::NOT_MODIFIED;
+        parts.headers.remove(header::CONTENT_TYPE);
+        parts.headers.remove(header::CONTENT_LENGTH);
+        return Response::from_parts(parts, Body::empty());
+    }
+    if gzip_ok && bytes.len() >= COMPRESS_MIN_BYTES {
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+        if encoder.write_all(&bytes).is_ok()
+            && let Ok(compressed) = encoder.finish()
+            && compressed.len() < bytes.len()
+        {
+            parts
+                .headers
+                .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+            parts.headers.remove(header::CONTENT_LENGTH);
+            return Response::from_parts(parts, Body::from(compressed));
+        }
+    }
+    Response::from_parts(parts, Body::from(bytes))
 }
 
 fn is_allowed_origin(origin: &str, allowed: &[String]) -> bool {
@@ -111,13 +225,25 @@ pub async fn security_and_cors_middleware(
         .map(str::to_string)
         .unwrap_or_else(|| Uuid::new_v4().to_string());
 
+    let cacheable = is_cacheable_list_get(&method, &path);
+    let gzip_ok = accepts_gzip(req.headers());
+    let if_none_match = req
+        .headers()
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     let mut response = next.run(req).await;
+    if cacheable {
+        response = compress_and_revalidate(response, if_none_match.as_deref(), gzip_ok).await;
+    }
     let status_str = response.status().as_u16().to_string();
     state.metrics.inc(
         "sampati_http_requests_total",
         &[("method", method.as_str()), ("status", &status_str)],
     );
 
+    let revalidatable =
+        cacheable && matches!(response.status(), StatusCode::OK | StatusCode::NOT_MODIFIED);
     let headers = response.headers_mut();
     if let Ok(val) = HeaderValue::from_str(&request_id) {
         headers.insert(HeaderName::from_static("x-request-id"), val);
@@ -135,7 +261,7 @@ pub async fn security_and_cors_middleware(
         HeaderName::from_static("permissions-policy"),
         HeaderValue::from_static("geolocation=(), microphone=(), camera=()"),
     );
-    if path.starts_with("/v1/") {
+    if path.starts_with("/v1/") && !revalidatable {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
 
@@ -150,7 +276,9 @@ pub async fn security_and_cors_middleware(
         );
         headers.insert(
             header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            HeaderValue::from_static("X-Sampati-Checksum-SHA256, X-Request-ID"),
+            HeaderValue::from_static(
+                "X-Sampati-Checksum-SHA256, X-Request-ID, X-Total-Count, X-Limit, X-Offset, X-Total-Pages, ETag",
+            ),
         );
     }
 

@@ -238,6 +238,37 @@ export interface PluginInstance {
   updated_at: string;
 }
 
+export interface Paged<T> {
+  items: T[];
+  /** Rows matching the filters across the whole dataset (X-Total-Count). */
+  total: number;
+  limit: number;
+  offset: number;
+  totalPages: number;
+}
+
+export interface FrameworkCount {
+  framework: string;
+  count: number;
+}
+
+export interface RequirementCoverage {
+  requirement: string;
+  control_count: number;
+  frameworks: FrameworkCount[];
+}
+
+export interface ControlsSummary {
+  total: number;
+  frameworks: FrameworkCount[];
+  requirements: RequirementCoverage[];
+  requirement_coverage: RequirementCoverage[];
+  distinct_frameworks: number;
+  distinct_requirements: number;
+  shared_requirements: number;
+  controls_on_shared_requirements: number;
+}
+
 export interface Control {
   id: string;
   plugin_id: string;
@@ -291,6 +322,7 @@ export interface ManualEvidence {
   mime_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  common_control_id?: string | null;
 }
 
 export interface FindingHistory {
