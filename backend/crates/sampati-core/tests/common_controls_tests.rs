@@ -58,7 +58,10 @@ fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
             // Draft honesty: nothing claims expert review yet.
             assert_eq!(mapping.review_status, "draft");
-            assert!(matches!(mapping.confidence.as_str(), "high" | "medium" | "low"));
+            assert!(matches!(
+                mapping.confidence.as_str(),
+                "high" | "medium" | "low"
+            ));
             if mapping.mapping_type == MappingType::Superset {
                 assert!(mapping.delta.is_some(), "{}", mapping.control_id);
             }
@@ -269,13 +272,13 @@ fn bundle_syncs_into_sqlite_idempotently() {
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
     let first = sync_bundle(&conn).unwrap();
-    assert_eq!(first.definitions, 126);
-    assert_eq!(first.mappings, 605);
+    assert_eq!(first.definitions, 211);
+    assert_eq!(first.mappings, 985);
     let second = sync_bundle(&conn).unwrap();
     assert_eq!(first, second);
     let loaded = load_from_db(&conn).unwrap();
-    assert_eq!(loaded.len(), 126);
-    assert_eq!(counts(&loaded).total_mappings, 605);
+    assert_eq!(loaded.len(), 211);
+    assert_eq!(counts(&loaded).total_mappings, 985);
     // Manual evidence column exists and is nullable.
     let columns: Vec<String> = conn
         .prepare("PRAGMA table_info(manual_evidence_uploads)")
@@ -535,9 +538,9 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(list.status(), StatusCode::OK);
     let list = body_json(list).await;
-    assert_eq!(list["common_controls"].as_array().unwrap().len(), 126);
-    assert_eq!(list["coverage"]["mappings"], 605);
-    assert_eq!(list["coverage"]["mapped_controls"], 605);
+    assert_eq!(list["common_controls"].as_array().unwrap().len(), 211);
+    assert_eq!(list["coverage"]["mappings"], 985);
+    assert_eq!(list["coverage"]["mapped_controls"], 985);
     assert_eq!(list["coverage"]["total_controls"], 986);
     assert_eq!(list["posture"]["total"], 125);
     let pri02 = list["common_controls"]
@@ -673,5 +676,5 @@ async fn common_control_api_list_detail_posture_and_overview() {
     let overview = body_json(overview).await;
     assert_eq!(overview["common_control_posture"]["total"], 125);
     assert_eq!(overview["common_control_posture"]["pass_count"], 1);
-    assert_eq!(overview["common_control_posture"]["mapped_controls"], 605);
+    assert_eq!(overview["common_control_posture"]["mapped_controls"], 985);
 }

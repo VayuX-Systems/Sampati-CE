@@ -52,8 +52,8 @@ pub const WEAK_THRESHOLD: f64 = 0.35;
 pub const AMBIGUITY_MARGIN: f64 = 0.15;
 
 /// The eight packs bundled with CE. Their rows already carry curated draft
-/// mappings (605 of 986); the unmapped remainder is a known expert-mapping
-/// gap, not a new plugin bringing controls, so auto-mapping does not
+/// mappings (985 of 986); the one unmapped row is not a control
+/// obligation, not a new plugin bringing controls, so auto-mapping does not
 /// invent catalogue entries for them. Every other plugin — compliance
 /// pack rows included — auto-maps.
 pub const BUNDLED_PACK_IDS: &[&str] = &[
