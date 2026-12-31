@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use sampati_core::ai::evals::run_all_evals;
 use sampati_core::api::openapi::generate_openapi_spec;
-use sampati_core::api::routes::auth_users::bootstrap_admin_in_db;
+use sampati_core::api::routes::auth_users::{bootstrap_admin_in_db, reset_admin_password_in_db};
 use sampati_core::api::{AppState, build_router, serve_with_shutdown};
 use sampati_core::config::Settings;
 use sampati_core::core::crypto::{KeyRing, rotate_all_secrets};
@@ -42,6 +42,20 @@ enum Commands {
         admin_name: String,
         #[arg(long)]
         admin_password: String,
+    },
+    /// Reset the admin password locally (owner recovery). The new password
+    /// is read from a hidden prompt or --password-file, never from a
+    /// command-line argument, so it stays out of shell history and
+    /// process listings. Requires access to this server/container and
+    /// its database; there is no network reset path.
+    ResetAdminPassword {
+        /// Admin email to reset (only needed if several admins exist)
+        #[arg(long)]
+        email: Option<String>,
+        /// Read the new password from this file instead of prompting
+        /// (keep the file owner-readable only, delete it afterwards)
+        #[arg(long)]
+        password_file: Option<PathBuf>,
     },
     /// Discover plugins from SAMPATI_PLUGINS_DIR and reconcile compliance controls
     SyncPlugins {
@@ -83,6 +97,75 @@ async fn shutdown_signal() {
         _ = ctrl_c => {},
         _ = terminate => {},
     }
+}
+
+/// Read a password without it ever appearing in argv: from a file, or
+/// from stdin with terminal echo disabled where the platform allows.
+fn read_new_password(password_file: Option<&std::path::Path>) -> Result<String, String> {
+    use std::io::{BufRead, IsTerminal, Write};
+    if let Some(path) = password_file {
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| format!("Failed reading password file '{}': {e}", path.display()))?;
+        let password = raw.trim_end_matches(['\r', '\n']).to_string();
+        if password.is_empty() {
+            return Err("Password file is empty".to_string());
+        }
+        return Ok(password);
+    }
+    let stdin = std::io::stdin();
+    let interactive = stdin.is_terminal();
+    // Best-effort echo suppression on Unix; the password is still never
+    // in argv or shell history either way.
+    #[cfg(unix)]
+    let echo_disabled = interactive
+        && std::process::Command::new("stty")
+            .arg("-echo")
+            .status()
+            .map(|st| st.success())
+            .unwrap_or(false);
+    #[cfg(not(unix))]
+    let echo_disabled = false;
+    let restore_echo = |disabled: bool| {
+        if disabled {
+            #[cfg(unix)]
+            {
+                let _ = std::process::Command::new("stty").arg("echo").status();
+            }
+            eprintln!();
+        }
+    };
+    let mut lines = stdin.lock().lines();
+    let mut read_one = |prompt: &str| -> Result<String, String> {
+        eprint!("{prompt}");
+        let _ = std::io::stderr().flush();
+        match lines.next() {
+            Some(Ok(line)) => Ok(line.trim_end_matches(['\r', '\n']).to_string()),
+            Some(Err(e)) => Err(format!("Failed reading password: {e}")),
+            None => Err("No password provided on stdin".to_string()),
+        }
+    };
+    let first = read_one("New admin password (min 10 characters): ");
+    restore_echo(echo_disabled);
+    let first = first?;
+    if first.is_empty() {
+        return Err("Password must not be empty".to_string());
+    }
+    if interactive {
+        #[cfg(unix)]
+        let echo_disabled = std::process::Command::new("stty")
+            .arg("-echo")
+            .status()
+            .map(|st| st.success())
+            .unwrap_or(false);
+        #[cfg(not(unix))]
+        let echo_disabled = false;
+        let second = read_one("Confirm new admin password: ");
+        restore_echo(echo_disabled);
+        if second? != first {
+            return Err("Passwords do not match; nothing was changed".to_string());
+        }
+    }
+    Ok(first)
 }
 
 #[tokio::main]
@@ -251,6 +334,47 @@ async fn main() -> ExitCode {
                 }
                 Err(e) => {
                     eprintln!("Bootstrap failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+
+        Commands::ResetAdminPassword {
+            email,
+            password_file,
+        } => {
+            let new_password = match read_new_password(password_file.as_deref()) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("Password reset failed: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let settings = match Settings::from_env() {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Configuration error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let db = match Database::open(&settings.database_path) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("Database error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let conn = db.lock();
+            match reset_admin_password_in_db(&conn, email.as_deref(), &new_password) {
+                Ok(user) => {
+                    println!(
+                        "Admin password reset for {}. All existing sessions have been revoked; sign in with the new password.",
+                        user.email
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Password reset failed: {e}");
                     ExitCode::FAILURE
                 }
             }

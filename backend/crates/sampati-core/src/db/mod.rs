@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 5;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 7;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -129,6 +129,39 @@ impl Database {
             // already ran above; this step only records the version.
             conn.execute_batch("PRAGMA user_version = 5;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 5: {e}"))?;
+        }
+        if current < 6 {
+            // users.token_version: session generation bumped on password
+            // reset/change so every older session is revoked at once.
+            Self::migrate_users_token_version(conn)?;
+            conn.execute_batch("PRAGMA user_version = 6;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))?;
+        }
+        if current < 7 {
+            // revoked_plugin_versions ships in schema.sql as CREATE TABLE IF
+            // NOT EXISTS, which already ran above; record the version only.
+            conn.execute_batch("PRAGMA user_version = 7;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_users_token_version(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(users)")
+            .map_err(|e| format!("Failed inspecting users columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing users columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("token_version") {
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0",
+                [],
+            )
+            .map_err(|e| format!("Failed adding token_version to users: {e}"))?;
         }
         Ok(())
     }

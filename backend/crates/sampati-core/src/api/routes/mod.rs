@@ -9,4 +9,5 @@ pub mod health;
 pub mod overview;
 pub mod plugins;
 pub mod public;
+pub mod setup;
 pub mod webhooks;

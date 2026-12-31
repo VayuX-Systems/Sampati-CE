@@ -29,7 +29,7 @@ function makeVersion(overrides: Partial<MarketplaceVersionEntry> = {}): Marketpl
     published_at: "2026-12-26T00:00:00Z",
     verification: {
       status: "verified",
-      reviewed_by: "maintainer-team",
+      reviewed_by: "PragneshKumar S. Singh",
       reviewed_at: "2026-12-26T01:00:00Z",
       notes: "Reviewed.",
     },
@@ -84,11 +84,11 @@ describe("marketplace quality badges", () => {
     assert.equal(byId.get("updated")?.label, "Updated 2026-12-26");
   });
 
-  it("requires install warning for unsigned reviewed and unreviewed releases, not revoked", () => {
+  it("requires install warning only for unreviewed releases, not verified or revoked", () => {
     const reviewed = makeVersion();
     const reviewedListing = makeListing(reviewed);
     const reviewedWarn = requiresInstallWarning(reviewedListing, reviewed);
-    assert.equal(reviewedWarn.required, true);
+    assert.equal(reviewedWarn.required, false);
     assert.equal(reviewedWarn.isReviewed, true);
     assert.equal(reviewedWarn.isUnsigned, true);
 
@@ -119,6 +119,12 @@ describe("marketplace quality badges", () => {
     assert.equal(isReleaseReviewed(pendingListing, pending), false);
     assert.equal(derivePublisherStatus(pendingListing, pending, translate).url, null);
     assert.ok(deriveQualityBadges(pendingListing, pending, translate).some((b) => b.id === "unreviewed"));
+
+    const genericReviewer = makeVersion({
+      verification: { status: "verified", reviewed_by: "maintainer-team", reviewed_at: "2026-12-26T01:00:00Z" },
+    });
+    assert.equal(isReleaseReviewed(makeListing(genericReviewer), genericReviewer), false);
+    assert.equal(requiresInstallWarning(makeListing(genericReviewer), genericReviewer).required, true);
 
     const missingReviewer = makeVersion({
       verification: { status: "verified", reviewed_by: "", reviewed_at: "2026-12-26T01:00:00Z" },
@@ -214,7 +220,7 @@ describe("marketplace quality badges", () => {
     const reviewedAt = "2026-12-26T01:00:00Z";
     const version = makeVersion({ verification: { status: "verified", reviewed_by: reviewer, reviewed_at: reviewedAt } });
     const badges = deriveQualityBadges(makeListing(version), version, translate);
-    assert.equal(badges.find((badge) => badge.id === "reviewed")?.criteria, `Reviewed by ${reviewer} on ${reviewedAt} in the marketplace registry.`);
+    assert.equal(badges.find((badge) => badge.id === "reviewed")?.criteria, `Version 1.0.0 reviewed by ${reviewer} on ${reviewedAt}: permissions, evidence types and secret handling were checked at the pinned commit. See "What verified means" below.`);
     assert.equal(badges.find((badge) => badge.id === "updated")?.criteria, "Last published timestamp recorded in registry: 2026-12-26T00:00:00Z.");
   });
 });

@@ -54,6 +54,12 @@ pub struct TokenClaims {
     pub role: String,
     pub email: String,
     pub jti: String,
+    /// Session generation. Bumped in the database on every password
+    /// reset/change so all previously issued tokens stop working, even
+    /// ones this process never saw. Tokens issued before this field
+    /// existed deserialize as generation 0, matching the column default.
+    #[serde(default)]
+    pub token_version: i64,
     pub iss: String,
     pub iat: i64,
     pub exp: i64,
@@ -147,6 +153,29 @@ pub fn create_access_token(
     secret: &str,
     expire_minutes: i64,
 ) -> Result<(String, TokenClaims), String> {
+    create_access_token_with_version(
+        user_id,
+        org_id,
+        entity_id,
+        role,
+        email,
+        secret,
+        expire_minutes,
+        0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_access_token_with_version(
+    user_id: &str,
+    org_id: &str,
+    entity_id: &str,
+    role: Role,
+    email: &str,
+    secret: &str,
+    expire_minutes: i64,
+    token_version: i64,
+) -> Result<(String, TokenClaims), String> {
     let now = Utc::now().timestamp();
     let claims = TokenClaims {
         sub: user_id.to_string(),
@@ -155,6 +184,7 @@ pub fn create_access_token(
         role: role.as_str().to_string(),
         email: email.to_string(),
         jti: Uuid::new_v4().to_string(),
+        token_version,
         iss: JWT_ISSUER.to_string(),
         iat: now,
         exp: now + (expire_minutes.max(1) * 60),

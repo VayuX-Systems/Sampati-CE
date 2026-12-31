@@ -13,6 +13,9 @@ const config: Config = {
         // Semantic theme tokens (see globals.css): these flip with
         // data-theme, so pages never hard-code light surfaces.
         surface: "var(--surface-bg)",
+        // Fixed brand anchors for always-ink panels (demo banner, sidebar).
+        paper: "#FAFAF7",
+        ink: "#101014",
         card: "var(--surface-card)",
         "surface-muted": "var(--surface-muted)",
         "surface-strong": "var(--surface-strong)",
@@ -37,11 +40,11 @@ const config: Config = {
           100: "#E7E7E3",
           200: "#CFCFC9",
           300: "#A8A8A2",
-          400: "#6E6E6A",
-          500: "#3A3A40",
-          600: "#101014",
-          700: "#101014",
-          800: "#101014",
+          400: "#7A7A76",
+          500: "#4A4A52",
+          600: "#2E2E36",
+          700: "#23232B",
+          800: "#1A1A20",
           900: "#101014",
           950: "#0A0A0D",
         },

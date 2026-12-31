@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+// Carlito is the brand typeface: bundle it (Fontsource) so it actually
+// loads on every install instead of silently falling back.
+import "@fontsource/carlito/400.css";
+import "@fontsource/carlito/700.css";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { LOCALE_COOKIE, localeDirection, resolveLocale } from "@/i18n/locale";

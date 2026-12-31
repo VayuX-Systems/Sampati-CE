@@ -39,14 +39,14 @@ Controls are mapped to official sources. Sampati helps you organise controls, ev
 
 Taken from a fresh install with dummy data (no platform plugins connected yet, so every control is still `unknown`).
 
-![Compliance Overview dashboard](docs/images/dashboard-overview.png)
-*Compliance Overview: overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
+![Sampati Compliance Overview dashboard with the Monolith mark in the ink sidebar](docs/images/dashboard-overview.png)
+*Compliance Overview — Monolith mark in the ink sidebar, overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
 
-![Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
-*Plugins: the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
+![Sampati Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
+*Plugins — the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
 
-![Findings table](docs/images/findings.png)
-*Findings: every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
+![Sampati Findings table with status and severity badges](docs/images/findings.png)
+*Findings — every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
 
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 
@@ -85,7 +85,7 @@ flowchart LR
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
-- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, and CSRF `Origin` checks. **Community Edition is single-admin by design** — one local admin account per instance. Multi-user access with roles (RBAC), SSO/SAML/OIDC, and auditor access live in the Enterprise Edition.
+- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, and CSRF `Origin` checks. **Community Edition is single-admin by design** — one local admin account per instance. Multi-user access with roles (RBAC), SSO/SAML/OIDC, and auditor access live in the Enterprise Edition. There is no email password reset and no second factor in CE: a locked-out owner with server access recovers with `sampati-ce reset-admin-password`, which also revokes every existing session — see [Admin password recovery](docs/password-recovery.md).
 - **Exports (CE):** One-click framework-scoped **PDF**, neutralized **CSV** (formula-injection safe), and **JSON** compliance reports carrying resolved evidence references, SHA-256 content hashes, regulatory citations, and report-level SHA-256 checksums.
 - **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
 
@@ -256,6 +256,7 @@ Or run `make check-all` from the repository root.
 - **[Architecture Decision Records (`docs/adr/`)](docs/adr/)** — `ADR-0001` through `ADR-0006`
 - **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated REST API contract
 - **[Compliance Glossary — Hinglish + English (`docs/glossary-hinglish.md`)](docs/glossary-hinglish.md)** — GRC terms explained simply for Indian SMB users
+- **[First Evidence (`docs/first-evidence.md`)](docs/first-evidence.md)** — Bundled local collector, manual evidence and which connector each control needs
 - **[Pricing & CE vs EE (`docs/pricing.md`)](docs/pricing.md)** — Transparent pricing and edition comparison
 - **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — Security mitigations & local-first invariants
 - **[Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md) & [CLA (`CONTRIBUTOR_LICENSE_AGREEMENT.md`)](CONTRIBUTOR_LICENSE_AGREEMENT.md)** — DCO + one-way CLA (zero licensing rights granted to contributors)

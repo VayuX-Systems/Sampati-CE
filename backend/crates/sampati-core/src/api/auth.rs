@@ -83,18 +83,35 @@ pub fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthUser, A
         return Err(ApiError::unauthorized("Session token has been revoked"));
     }
 
-    let row: Option<(String, String, String, String, String, i64)> = conn
+    let row: Option<(String, String, String, String, String, i64, i64)> = conn
         .query_row(
-            "SELECT org_id, default_entity_id, email, full_name, role, is_active FROM users WHERE id = ?1",
+            "SELECT org_id, default_entity_id, email, full_name, role, is_active, token_version FROM users WHERE id = ?1",
             params![&claims.sub],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .optional()
         .map_err(|e| ApiError::internal(format!("User lookup failed: {e}")))?;
 
-    let (org_id, mut entity_id, email, full_name, role_str, is_active) =
+    let (org_id, mut entity_id, email, full_name, role_str, is_active, token_version) =
         row.ok_or_else(|| ApiError::unauthorized("Authenticated user no longer exists"))?;
 
+    if claims.token_version != token_version {
+        // Password was reset or changed after this token was issued:
+        // every older session is revoked, not just the current one.
+        return Err(ApiError::unauthorized(
+            "Session token has been revoked: the password was reset or changed",
+        ));
+    }
     if is_active == 0 {
         return Err(ApiError::unauthorized("User account is inactive"));
     }

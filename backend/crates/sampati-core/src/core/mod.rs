@@ -10,6 +10,7 @@ pub mod demo;
 pub mod evidence_pack;
 pub mod exporters;
 pub mod extensions;
+pub mod first_evidence;
 pub mod marketplace;
 pub mod normalizer;
 pub mod notifications;

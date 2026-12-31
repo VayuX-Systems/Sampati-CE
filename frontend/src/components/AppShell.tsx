@@ -16,10 +16,10 @@ import {
   PlugZap,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
+import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
@@ -72,9 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-live="polite"
         className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-primary"
       >
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
-          <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
-        </div>
+        <BrandMark className="h-11 w-11 animate-pulse shadow-md" tone="auto" />
         <div className="mt-3 text-sm font-semibold tracking-tight text-primary">
           {t("brand.name")}
         </div>
@@ -90,9 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-b border-white/10 px-5 py-5">
         <div className="flex items-center justify-between">
           <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-300 to-saffron-500 text-navy-950 shadow-glow ring-1 ring-saffron-200/40 transition group-hover:scale-105">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <BrandMark className="h-10 w-10 shrink-0 shadow-glow transition group-hover:scale-105" />
             <div>
               <div className="text-lg font-extrabold leading-none tracking-tight text-white">
                 {t("brand.name")}
@@ -101,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {t("brand.edition")}
               </div>
               {demo && (
-                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
                   {t("demo.badge")}
                 </div>
               )}
@@ -148,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
                 active
                   ? "bg-white/12 font-semibold text-white shadow-sm ring-1 ring-saffron-400/40"
-                  : "text-navy-200 hover:bg-white/5 hover:text-white"
+                  : "text-navy-200 hover:bg-white/10 hover:text-white"
               }`}
             >
               {active && (
@@ -232,12 +228,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-navy-950/95 px-4 py-3 text-white backdrop-blur-md lg:hidden">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-saffron-400 text-navy-950">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          </div>
+          <BrandMark className="h-8 w-8 shrink-0" />
           <span className="font-bold tracking-tight">{t("brand.name")}</span>
           {demo && (
-            <span className="rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+            <span className="rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
               {t("demo.badge")}
             </span>
           )}

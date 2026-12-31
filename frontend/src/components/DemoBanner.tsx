@@ -32,15 +32,15 @@ export function DemoBanner() {
       role="region"
       aria-label={t("demo.bannerTitle")}
       data-testid="demo-banner"
-      className="z-20 border-b border-violet-900 bg-violet-700 px-4 py-2.5 text-white sm:px-8 lg:sticky lg:top-0"
+      className="z-20 border-b-2 border-saffron-400 bg-navy-900 px-4 py-2.5 text-white sm:px-8 lg:sticky lg:top-0"
     >
       <div className="mx-auto flex max-w-6xl flex-col items-stretch gap-x-4 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex w-full min-w-0 flex-1 items-start gap-2.5">
-          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded bg-card px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-info-strong">
+          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
             <FlaskConical className="h-3 w-3" aria-hidden="true" />
             {t("demo.badge")}
           </span>
-          <p className="min-w-0 flex-1 text-xs leading-relaxed text-violet-50">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-navy-100">
             <span className="font-bold text-white">{t("demo.bannerTitle")}.</span>{" "}
             {t("demo.bannerBody")}
           </p>
@@ -72,7 +72,7 @@ export function DemoBanner() {
             type="button"
             disabled={busy}
             onClick={exitDemo}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1 text-xs font-bold text-info-strong transition hover:bg-info-soft disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1 text-xs font-bold text-ink transition hover:bg-navy-200 disabled:opacity-60"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             {t("demo.exit")}
@@ -108,41 +108,41 @@ export function DemoGuide() {
     <section
       aria-label={t("demo.guideTitle")}
       data-testid="demo-guide"
-      className="mb-6 rounded-2xl border border-info-line bg-info-soft p-4"
+      className="mb-6 rounded-2xl border border-accent-line bg-accent-soft p-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold tracking-tight text-info-strong">{t("demo.guideTitle")}</h2>
+        <h2 className="text-sm font-bold tracking-tight text-accent-strong">{t("demo.guideTitle")}</h2>
         <button
           type="button"
           onClick={dismiss}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-info-strong hover:bg-info-soft"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-strong hover:bg-accent-soft"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           {t("demo.guideDismiss")}
         </button>
       </div>
       <ol className="mt-3 grid gap-3 md:grid-cols-3">
-        <li className="rounded-xl border border-info-line bg-card p-3">
+        <li className="rounded-xl border border-accent-line bg-card p-3">
           <div className="text-xs font-bold text-primary">{t("demo.guidePostureTitle")}</div>
           <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guidePostureBody")}</p>
         </li>
-        <li className="rounded-xl border border-info-line bg-card p-3">
+        <li className="rounded-xl border border-accent-line bg-card p-3">
           <div className="text-xs font-bold text-primary">{t("demo.guideFailingTitle")}</div>
           <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guideFailingBody")}</p>
           <Link
             href="/findings?status=fail"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-info-strong hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
           >
             {t("demo.guideFailingLink")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </li>
-        <li className="rounded-xl border border-info-line bg-card p-3">
+        <li className="rounded-xl border border-accent-line bg-card p-3">
           <div className="text-xs font-bold text-primary">{t("demo.guideExportTitle")}</div>
           <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guideExportBody")}</p>
           <Link
             href="/exports"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-info-strong hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
           >
             {t("demo.guideExportLink")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -188,8 +188,8 @@ export function ExploreDemoButton({
         data-testid="explore-demo"
         className={
           dark
-            ? "flex w-full items-center justify-center gap-2 rounded-xl border border-info-line/40 bg-violet-500/20 px-3 py-2 text-xs font-semibold text-violet-100 transition hover:bg-violet-500/30 disabled:opacity-60"
-            : "flex w-full items-center justify-center gap-2 rounded-xl border border-info-line bg-info-soft px-4 py-2.5 text-sm font-semibold text-info-strong transition hover:bg-info-soft disabled:opacity-60"
+            ? "flex w-full items-center justify-center gap-2 rounded-xl border border-saffron-400/40 bg-saffron-400/15 px-3 py-2 text-xs font-semibold text-saffron-200 transition hover:bg-saffron-400/25 disabled:opacity-60"
+            : "flex w-full items-center justify-center gap-2 rounded-xl border border-accent-line bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-strong transition hover:bg-accent-soft disabled:opacity-60"
         }
       >
         <FlaskConical className="h-4 w-4" aria-hidden="true" />

@@ -1263,7 +1263,7 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                         "published_at": "2026-12-26T00:00:00Z",
                         "verification": {
                             "status": "verified",
-                            "reviewed_by": "vayux-maintainers",
+                            "reviewed_by": "PragneshKumar S. Singh",
                             "reviewed_at": "2026-12-26T01:00:00Z",
                             "notes": "Verified clean"
                         }
@@ -1333,7 +1333,7 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                         "published_at": "2026-12-26T00:00:00Z",
                         "verification": {
                             "status": "verified",
-                            "reviewed_by": "maintainer",
+                            "reviewed_by": "PragneshKumar S. Singh",
                             "reviewed_at": "2026-12-26T01:00:00Z"
                         }
                     }

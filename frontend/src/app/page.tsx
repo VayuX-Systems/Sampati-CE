@@ -31,7 +31,7 @@ import {
   type CommonControlPosture,
 } from "@/lib/common-controls";
 import { useAuth } from "@/lib/auth-context";
-import type { Overview } from "@/lib/openapi.types";
+import type { FirstEvidenceChecklist, Overview } from "@/lib/openapi.types";
 
 export default function OverviewPage() {
   const { hasRole, demo } = useAuth();
@@ -45,6 +45,9 @@ export default function OverviewPage() {
   // real control, never blended with the per-framework posture below.
   const [ccPosture, setCcPosture] = useState<CommonControlPosture | null>(null);
   const [ccUnavailable, setCcUnavailable] = useState(false);
+  const [checklist, setChecklist] = useState<FirstEvidenceChecklist | null>(null);
+  const [collectingLocal, setCollectingLocal] = useState(false);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
   const exportInFlightRef = useRef(false);
 
   const load = async () => {
@@ -75,7 +78,28 @@ export default function OverviewPage() {
 
   useEffect(() => {
     load();
+    // Guided first evidence (#123); older servers simply have no panel.
+    api.firstEvidenceChecklist().then(setChecklist).catch(() => setChecklist(null));
   }, []);
+
+  const handleCollectLocal = async () => {
+    setCollectingLocal(true);
+    setError(null);
+    try {
+      const result = await api.collectLocalSystem();
+      setLocalNotice(
+        t("overview.localCollectorDone")
+          .replace("{pass}", () => String(result.evaluation.pass))
+          .replace("{unknown}", () => String(result.evaluation.unknown))
+      );
+      await load();
+      api.firstEvidenceChecklist().then(setChecklist).catch(() => undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("overview.evaluationFailed"));
+    } finally {
+      setCollectingLocal(false);
+    }
+  };
 
   const handleEvaluate = async () => {
     setRunning(true);
@@ -246,6 +270,70 @@ export default function OverviewPage() {
               href="/plugins?tab=platform#marketplace"
             />
           </div>
+        </section>
+      )}
+
+      {!demo && data && checklist && (needsSetup || passingControls === 0) && (
+        <section className="mt-5 rounded-2xl border border-line bg-card p-5 shadow-card">
+          <h2 className="text-sm font-bold tracking-tight text-primary">
+            {t("overview.firstEvidenceTitle")}
+          </h2>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
+            {t("overview.firstEvidenceIntro")}
+          </p>
+          {localNotice && (
+            <p role="status" className="mt-3 rounded-xl border border-success-line bg-success-soft px-3 py-2 text-xs text-success-strong">
+              {localNotice}
+            </p>
+          )}
+          <ol className="mt-4 space-y-3">
+            {checklist.steps.slice(0, 6).map((step) => (
+              <li key={step.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-surface-muted p-3">
+                <div className="min-w-0 max-w-3xl">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-primary">
+                    {step.title}
+                    <span className="rounded-full bg-surface-muted px-2 py-0.5 font-medium text-primary">
+                      {t("overview.controlsAffected").replace("{count}", () => String(step.controls_affected))}
+                    </span>
+                    {step.done && (
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 font-medium text-success-strong">
+                        {t("overview.stepDone")}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{step.action}</p>
+                </div>
+                {step.id === "bundled-local-collector" && hasRole("editor") && (
+                  <button
+                    type="button"
+                    disabled={collectingLocal}
+                    aria-busy={collectingLocal}
+                    onClick={handleCollectLocal}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-action px-3.5 py-2 text-xs font-bold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+                  >
+                    {collectingLocal ? t("overview.collectingLocal") : t("overview.runLocalCollector")}
+                  </button>
+                )}
+                {step.id === "manual-evidence" && (
+                  <Link
+                    href="/evidence"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-bold text-primary shadow-sm transition hover:bg-surface-muted"
+                  >
+                    {t("overview.uploadManualEvidence")}
+                  </Link>
+                )}
+                {step.route === "connector" && !step.done && (
+                  <Link
+                    href="/plugins#marketplace"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-bold text-primary shadow-sm transition hover:bg-surface-muted"
+                  >
+                    {t("overview.openMarketplace")}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted">{checklist.enterprise_note}</p>
         </section>
       )}
 

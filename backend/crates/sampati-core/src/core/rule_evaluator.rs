@@ -85,7 +85,21 @@ fn values_equal(left: &Value, right: &Value) -> bool {
     false
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClauseOutcome {
+    Pass,
+    Fail,
+    /// The evidence does not contain the field, so this clause cannot
+    /// be evaluated. Unevaluated is `unknown`, never `fail` (#123).
+    Missing,
+}
+
 pub fn eval_clause(row: &EvidenceRow, clause: &RuleClause) -> (bool, String) {
+    let (outcome, msg) = eval_clause_detailed(row, clause);
+    (outcome == ClauseOutcome::Pass, msg)
+}
+
+fn eval_clause_detailed(row: &EvidenceRow, clause: &RuleClause) -> (ClauseOutcome, String) {
     let field_val = extract_field(row, &clause.field);
     let op = clause.op.as_str();
 
@@ -95,8 +109,11 @@ pub fn eval_clause(row: &EvidenceRow, clause: &RuleClause) -> (bool, String) {
         _ => {
             let Some(actual) = field_val.as_ref() else {
                 return (
-                    false,
-                    format!("field '{}' missing (op='{}')", clause.field, op),
+                    ClauseOutcome::Missing,
+                    format!(
+                        "field '{}' missing (op='{}'): not evaluated",
+                        clause.field, op
+                    ),
                 );
             };
             let target = clause.value.as_ref().unwrap_or(&Value::Null);
@@ -144,6 +161,11 @@ pub fn eval_clause(row: &EvidenceRow, clause: &RuleClause) -> (bool, String) {
         }
     };
 
+    let outcome = if passed {
+        ClauseOutcome::Pass
+    } else {
+        ClauseOutcome::Fail
+    };
     let msg = format!(
         "{} {} {:?} => {} ({})",
         clause.field,
@@ -154,51 +176,69 @@ pub fn eval_clause(row: &EvidenceRow, clause: &RuleClause) -> (bool, String) {
             .map(|v| v.to_string())
             .unwrap_or_else(|| "missing".to_string())
     );
-    (passed, msg)
+    (outcome, msg)
 }
 
 fn evaluate_rule_on_row(
     row: &EvidenceRow,
     rule: &RuleSpec,
 ) -> (EvaluationStatus, String, MapValue) {
+    // A clause whose field is absent from the evidence is unevaluated:
+    // the control is `unknown` for it, never `fail`. Only a present
+    // field with a wrong value fails a control (#123).
     let mut all_msgs = Vec::new();
-    let mut all_ok = true;
+    let mut all_state = ClauseOutcome::Pass;
     for clause in &rule.all_of {
-        let (ok, msg) = eval_clause(row, clause);
-        if !ok {
-            all_ok = false;
+        let (outcome, msg) = eval_clause_detailed(row, clause);
+        match outcome {
+            ClauseOutcome::Fail => all_state = ClauseOutcome::Fail,
+            ClauseOutcome::Missing if all_state == ClauseOutcome::Pass => {
+                all_state = ClauseOutcome::Missing;
+            }
+            _ => {}
         }
         all_msgs.push(msg);
     }
 
-    let mut any_ok = true;
     let mut any_msgs = Vec::new();
+    let mut any_state = ClauseOutcome::Pass;
     if !rule.any_of.is_empty() {
-        any_ok = false;
+        any_state = ClauseOutcome::Fail;
         for clause in &rule.any_of {
-            let (ok, msg) = eval_clause(row, clause);
-            if ok {
-                any_ok = true;
+            let (outcome, msg) = eval_clause_detailed(row, clause);
+            match outcome {
+                ClauseOutcome::Pass => any_state = ClauseOutcome::Pass,
+                ClauseOutcome::Missing if any_state == ClauseOutcome::Fail => {
+                    any_state = ClauseOutcome::Missing;
+                }
+                _ => {}
             }
             any_msgs.push(msg);
         }
     }
 
-    let mut none_ok = true;
     let mut none_msgs = Vec::new();
+    let mut none_state = ClauseOutcome::Pass;
     for clause in &rule.none_of {
-        let (matched, msg) = eval_clause(row, clause);
-        if matched {
-            none_ok = false;
+        let (outcome, msg) = eval_clause_detailed(row, clause);
+        match outcome {
+            // Forbidden condition present.
+            ClauseOutcome::Pass => none_state = ClauseOutcome::Fail,
+            ClauseOutcome::Missing if none_state == ClauseOutcome::Pass => {
+                none_state = ClauseOutcome::Missing;
+            }
+            _ => {}
         }
         none_msgs.push(msg);
     }
 
-    let passed = all_ok && any_ok && none_ok;
-    let status = if passed {
-        EvaluationStatus::Pass
-    } else {
+    let states = [all_state, any_state, none_state];
+    let status = if states.contains(&ClauseOutcome::Fail) {
         EvaluationStatus::Fail
+    } else if states.contains(&ClauseOutcome::Missing) {
+        EvaluationStatus::Unknown
+    } else {
+        EvaluationStatus::Pass
     };
 
     let mut combined = Vec::new();
@@ -206,17 +246,20 @@ fn evaluate_rule_on_row(
     combined.extend(any_msgs.clone());
     combined.extend(none_msgs.clone());
 
-    let reason = if passed {
-        format!(
+    let reason = match status {
+        EvaluationStatus::Pass => format!(
             "All rule clauses satisfied ({})",
             if combined.is_empty() {
                 "no failing clauses".to_string()
             } else {
                 combined.join("; ")
             }
-        )
-    } else {
-        format!("Rule evaluation failed: {}", combined.join("; "))
+        ),
+        EvaluationStatus::Unknown => format!(
+            "Not evaluated: evidence does not contain every required field yet ({})",
+            combined.join("; ")
+        ),
+        _ => format!("Rule evaluation failed: {}", combined.join("; ")),
     };
 
     let mut details = MapValue::new();

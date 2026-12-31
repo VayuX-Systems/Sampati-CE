@@ -77,11 +77,33 @@ export function safeHttpsUrl(raw?: string | null): string | null {
   }
 }
 
+// Team/role strings are not a named reviewer; they never earn a badge.
+const GENERIC_REVIEWERS = new Set([
+  "maintainer",
+  "maintainers",
+  "maintainer-team",
+  "maintainer team",
+  "sampati maintainers",
+  "vayux",
+  "vayux systems",
+  "vayux systems llp",
+  "admin",
+  "system",
+]);
+
+export function isNamedReviewer(reviewer?: string | null): boolean {
+  const trimmed = reviewer?.trim();
+  return (
+    Boolean(trimmed) &&
+    !trimmed!.toLowerCase().includes("maintainer") &&
+    !GENERIC_REVIEWERS.has(trimmed!.toLowerCase())
+  );
+}
+
 function hasCompleteReview(version: MarketplaceVersionEntry | null): boolean {
   if (!version || version.verification.status !== "verified") return false;
-  const reviewer = version.verification.reviewed_by?.trim();
   const reviewedAt = version.verification.reviewed_at?.trim();
-  if (!reviewer || !reviewedAt) return false;
+  if (!isNamedReviewer(version.verification.reviewed_by) || !reviewedAt) return false;
   return parseIsoTimestamp(reviewedAt) !== null;
 }
 
@@ -110,11 +132,14 @@ export function requiresInstallWarning(
   }
   const reviewed = isReleaseReviewed(listing, version);
   return {
-    required: true,
+    // A verified release installs without the unreviewed warning. Registry
+    // v1 has no signature metadata yet; that limit is stated in the
+    // "what verified means" note where users install, not as a warning.
+    required: !reviewed,
     isReviewed: reviewed,
     isUnsigned: true,
     reason: reviewed
-      ? "Maintainer-reviewed release, but unsigned (no cryptographic signature metadata in registry v1 yet)."
+      ? "Maintainer-reviewed release (unsigned: no cryptographic signature metadata in registry v1 yet)."
       : "Unreviewed and unsigned community submission awaiting complete maintainer review.",
   };
 }
@@ -165,10 +190,11 @@ export function deriveQualityBadges(
       id: "reviewed",
       label: translate("marketplaceBadges.reviewedLabel"),
       tone: "verified",
-      criteria: translate("marketplaceBadges.reviewedCriteria").replace(/\{(reviewer|reviewedAt)\}/g, (_, name: string) => {
+      criteria: translate("marketplaceBadges.reviewedCriteria").replace(/\{(reviewer|reviewedAt|version)\}/g, (_, name: string) => {
         const values: Record<string, string> = {
           reviewer: String(reviewer),
           reviewedAt: String(reviewedAt),
+          version: String(version.version),
         };
         return values[name];
       }),

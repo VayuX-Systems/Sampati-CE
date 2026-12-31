@@ -14,8 +14,8 @@ use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_m
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
 use crate::core::security::{
-    Role, create_access_token, hash_password, hash_password_async, verify_dummy_password_async,
-    verify_password_async,
+    Role, create_access_token, create_access_token_with_version, hash_password,
+    hash_password_async, verify_dummy_password_async, verify_password_async,
 };
 use crate::db::{now_iso, parse_dt, parse_opt_dt};
 
@@ -255,6 +255,68 @@ pub fn bootstrap_admin_in_db_with_hash(
     Ok((user, user_id))
 }
 
+/// Reset an admin password from the local command line. This is the
+/// owner-only recovery path: it is only reachable by someone who can run
+/// the binary against the instance database (server/container access),
+/// never over the network. Bumping `token_version` revokes every session
+/// issued before the reset. With no email, the single admin account is
+/// reset; with several admins the caller must name one.
+pub fn reset_admin_password_in_db(
+    conn: &rusqlite::Connection,
+    admin_email: Option<&str>,
+    new_password: &str,
+) -> Result<UserOut, String> {
+    let password_hash = hash_password(new_password)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, org_id, default_entity_id, email FROM users
+             WHERE role = 'admin' AND (?1 IS NULL OR email = ?1)
+             ORDER BY created_at ASC",
+        )
+        .map_err(|e| format!("Failed looking up admin account: {e}"))?;
+    let clean_email = admin_email.map(|e| e.trim().to_ascii_lowercase());
+    let admins: Vec<(String, String, String, String)> = stmt
+        .query_map(params![clean_email.as_deref()], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .map_err(|e| format!("Failed listing admin accounts: {e}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("Failed reading admin accounts: {e}"))?;
+    drop(stmt);
+    let (user_id, org_id, entity_id, email) = match admins.len() {
+        0 => {
+            return Err(match &clean_email {
+                Some(e) => format!("No admin account found for '{e}'"),
+                None => "No admin account exists yet: complete first-run setup first".to_string(),
+            });
+        }
+        1 => admins.into_iter().next().expect("one admin"),
+        _ => {
+            return Err(
+                "More than one admin account exists: pass --email to choose which one to reset"
+                    .to_string(),
+            );
+        }
+    };
+    let now = now_iso();
+    conn.execute(
+        "UPDATE users SET password_hash = ?1, token_version = token_version + 1,
+         is_active = 1, updated_at = ?2 WHERE id = ?3",
+        params![&password_hash, &now, &user_id],
+    )
+    .map_err(|e| format!("Failed resetting admin password: {e}"))?;
+    append_audit_event(
+        conn,
+        &org_id,
+        Some(&entity_id),
+        "local-cli",
+        "auth.password_reset_cli",
+        &user_id,
+        json!({"email": email}),
+    )?;
+    query_user_out(conn, &user_id).map_err(|e| e.detail)
+}
+
 pub async fn auth_status(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
@@ -417,7 +479,7 @@ pub async fn login(
     let user_rec = {
         let conn = state.db.lock();
         conn.query_row(
-            "SELECT id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at
+            "SELECT id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, token_version
              FROM users WHERE email = ?1",
             params![&email],
             |r| {
@@ -431,6 +493,7 @@ pub async fn login(
                     r.get::<_, String>(6)?,
                     r.get::<_, i64>(7)? != 0,
                     parse_dt(&r.get::<_, String>(8)?),
+                    r.get::<_, i64>(9)?,
                 ))
             },
         )
@@ -448,6 +511,7 @@ pub async fn login(
         role_str,
         is_active,
         created_at,
+        token_version,
     )) = user_rec
     else {
         // Same Argon2 work as a real account: no enumeration timing signal.
@@ -509,7 +573,7 @@ pub async fn login(
         );
     }
 
-    let (token, _) = create_access_token(
+    let (token, _) = create_access_token_with_version(
         &id,
         &org_id,
         &entity_id,
@@ -517,6 +581,7 @@ pub async fn login(
         &u_email,
         &state.settings.jwt_secret,
         state.settings.jwt_expire_minutes,
+        token_version,
     )
     .map_err(ApiError::internal)?;
 
@@ -609,15 +674,20 @@ pub async fn change_password(
         .await
         .map_err(ApiError::bad_request)?;
 
-    let user = {
+    let (user, new_token_version) = {
         let conn = state.db.lock();
 
         let now = now_iso();
-        conn.execute(
-            "UPDATE users SET password_hash = ?1, updated_at = ?2 WHERE id = ?3",
-            params![&new_hash, &now, &auth_user.id],
-        )
-        .map_err(|e| ApiError::internal(format!("Failed updating password: {e}")))?;
+        // Bumping token_version revokes every other session; only the
+        // fresh token issued below (carrying the new version) survives.
+        let new_token_version: i64 = conn
+            .query_row(
+                "UPDATE users SET password_hash = ?1, token_version = token_version + 1, updated_at = ?2
+                 WHERE id = ?3 RETURNING token_version",
+                params![&new_hash, &now, &auth_user.id],
+                |r| r.get(0),
+            )
+            .map_err(|e| ApiError::internal(format!("Failed updating password: {e}")))?;
 
         let exp_iso = DateTime::from_timestamp(auth_user.expires_at, 0)
             .unwrap_or_else(chrono::Utc::now)
@@ -635,10 +705,10 @@ pub async fn change_password(
             &auth_user.id,
             json!({}),
         );
-        query_user_out(&conn, &auth_user.id)?
+        (query_user_out(&conn, &auth_user.id)?, new_token_version)
     };
 
-    let (token, _) = create_access_token(
+    let (token, _) = create_access_token_with_version(
         &user.id,
         &user.org_id,
         &user.default_entity_id,
@@ -646,6 +716,7 @@ pub async fn change_password(
         &user.email,
         &state.settings.jwt_secret,
         state.settings.jwt_expire_minutes,
+        new_token_version,
     )
     .map_err(ApiError::internal)?;
 
@@ -841,7 +912,7 @@ pub async fn update_user(
     let now = now_iso();
     if let Some(new_hash) = precomputed_hash {
         conn.execute(
-            "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, password_hash = ?4, updated_at = ?5 WHERE id = ?6 AND org_id = ?7",
+            "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, password_hash = ?4, token_version = token_version + 1, updated_at = ?5 WHERE id = ?6 AND org_id = ?7",
             params![
                 next_role.as_str(),
                 if next_active { 1i64 } else { 0i64 },

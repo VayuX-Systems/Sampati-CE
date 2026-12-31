@@ -576,7 +576,11 @@
       "unverified": "unverified",
       "platform": "platform",
       "compliance": "compliance"
-    }
+    },
+    "verifiedMeaningTitle": "What \"verified\" means:",
+    "verifiedMeaningBody": "A named Sampati maintainer reviewed that exact version at its pinned commit — the permissions it asks for, the evidence types it produces, and how it handles secrets — and the badge shows who reviewed which version and when. Verified is a point-in-time review, not a guarantee: registry releases are not cryptographically signed yet, so installs still check the pinned commit and SHA-256 checksums. If a version is ever revoked, it cannot be installed and an already-installed copy stops collecting.",
+    "reviewedByLine": "Reviewed by {reviewer} on {reviewedAt} for version {version}.",
+    "revokedInstalledNote": "This installed version is revoked and has stopped collecting. Update to a non-revoked version or uninstall it."
   },
   "evidence": {
     "title": "Evidence",
@@ -821,11 +825,11 @@
     "noReleaseLabel": "No release",
     "noReleaseCriteria": "No version entry is published in the registry for this plugin.",
     "revokedLabel": "Revoked",
-    "revokedCriteria": "Blocked by Sampati maintainers in the registry and cannot be installed.",
+    "revokedCriteria": "Revoked by Sampati maintainers in the registry: it cannot be installed, and an already-installed copy of this version stops collecting.",
     "reviewedLabel": "Reviewed",
-    "reviewedCriteria": "Reviewed by {reviewer} on {reviewedAt} in the marketplace registry.",
+    "reviewedCriteria": "Version {version} reviewed by {reviewer} on {reviewedAt}: permissions, evidence types and secret handling were checked at the pinned commit. See \"What verified means\" below.",
     "unreviewedLabel": "Unreviewed",
-    "unreviewedCriteria": "Awaiting complete maintainer review (status verified, valid reviewed_by and reviewed_at, and matching latest_verified_version).",
+    "unreviewedCriteria": "Awaiting complete maintainer review (status verified, a named reviewer, a valid review date, and a matching latest_verified_version).",
     "commitPinnedLabel": "Commit pinned",
     "commitPinnedCriteria": "Registry pins a full 40-character lowercase Git commit SHA instead of a mutable branch.",
     "unpinnedCommitLabel": "Unpinned commit",

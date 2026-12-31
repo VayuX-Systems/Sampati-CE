@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -215,6 +216,125 @@ async fn fetch_bounded_bytes(
     Ok(bytes.to_vec())
 }
 
+/// Reviewer strings that name a team or role, not a person. A verified badge
+/// must name who reviewed the exact version, so these never count as a review.
+const GENERIC_REVIEWERS: &[&str] = &[
+    "maintainer",
+    "maintainers",
+    "maintainer-team",
+    "maintainer team",
+    "sampati maintainers",
+    "vayux",
+    "vayux systems",
+    "vayux systems llp",
+    "admin",
+    "system",
+];
+
+pub fn is_named_reviewer(reviewer: &str) -> bool {
+    let trimmed = reviewer.trim();
+    !trimmed.is_empty()
+        && !trimmed.to_ascii_lowercase().contains("maintainer")
+        && !GENERIC_REVIEWERS
+            .iter()
+            .any(|g| trimmed.eq_ignore_ascii_case(g))
+}
+
+/// A release is verified only when the registry entry for that exact version
+/// says so *and* names a reviewer and a valid review date, and the listing's
+/// `latest_verified_version` points at this version. The status word alone
+/// is never enough.
+fn has_complete_review(version: &MarketplaceVersionEntry) -> bool {
+    version.verification.status == "verified"
+        && version
+            .verification
+            .reviewed_by
+            .as_deref()
+            .is_some_and(is_named_reviewer)
+        && version
+            .verification
+            .reviewed_at
+            .as_deref()
+            .is_some_and(|at| chrono::DateTime::parse_from_rfc3339(at.trim()).is_ok())
+}
+
+pub fn is_verified_release(
+    listing: &MarketplaceListing,
+    version: &MarketplaceVersionEntry,
+) -> bool {
+    has_complete_review(version)
+        && listing.latest_verified_version.as_deref() == Some(version.version.as_str())
+}
+
+/// Persist the registry's revoked versions so already-installed copies stop
+/// collecting, not just stop installing. Called after every successful
+/// registry fetch; a failed fetch leaves the last known revocations in place
+/// (fail closed). Versions no longer revoked in a fresh registry are cleared.
+pub fn sync_revoked_versions(
+    conn: &Connection,
+    listings: &[MarketplaceListing],
+) -> Result<Vec<(String, String)>, String> {
+    let mut revoked: Vec<(String, String, Option<String>)> = Vec::new();
+    for listing in listings {
+        for version in &listing.versions {
+            if version.verification.status == "revoked" {
+                revoked.push((
+                    listing.plugin_id.clone(),
+                    version.version.clone(),
+                    version.verification.notes.clone(),
+                ));
+            }
+        }
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|e| format!("Failed starting revocation sync: {e}"))?;
+    let result = (|| -> Result<(), String> {
+        conn.execute("DELETE FROM revoked_plugin_versions", [])
+            .map_err(|e| format!("Failed clearing revoked plugin versions: {e}"))?;
+        for (plugin_id, version, notes) in &revoked {
+            conn.execute(
+                "INSERT INTO revoked_plugin_versions (plugin_id, version, notes, synced_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![plugin_id, version, notes, crate::db::now_iso()],
+            )
+            .map_err(|e| format!("Failed recording revoked plugin version: {e}"))?;
+        }
+        Ok(())
+    })();
+    match result {
+        Ok(()) => conn
+            .execute_batch("COMMIT")
+            .map_err(|e| format!("Failed committing revocation sync: {e}"))?,
+        Err(err) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(err);
+        }
+    }
+    Ok(revoked
+        .into_iter()
+        .map(|(plugin_id, version, _)| (plugin_id, version))
+        .collect())
+}
+
+/// True when this exact installed plugin version is revoked in the last
+/// synced registry. Checked before every collection and health check, so a
+/// revoked version stops running even if it was installed before revocation.
+pub fn is_version_revoked(
+    conn: &Connection,
+    plugin_id: &str,
+    version: &str,
+) -> Result<bool, String> {
+    let found: Option<String> = conn
+        .query_row(
+            "SELECT version FROM revoked_plugin_versions WHERE plugin_id = ?1 AND version = ?2",
+            params![plugin_id, version],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed checking revoked plugin versions: {e}"))?;
+    Ok(found.is_some())
+}
+
 fn filter_valid_pinned_listings(plugins: Vec<MarketplaceListing>) -> Vec<MarketplaceListing> {
     plugins
         .into_iter()
@@ -227,6 +347,25 @@ fn filter_valid_pinned_listings(plugins: Vec<MarketplaceListing>) -> Vec<Marketp
                     && is_hex_len(&v.artifact_sha256, 64)
                     && is_hex_len(&v.manifest_sha256, 64)
             });
+            // A "verified" status without a named reviewer, a valid date and
+            // a matching latest_verified_version is not a review: present it
+            // as pending so no badge or silent install is based on it.
+            for v in &mut p.versions {
+                if v.verification.status == "verified"
+                    && !(has_complete_review(v)
+                        && p.latest_verified_version.as_deref() == Some(v.version.as_str()))
+                {
+                    v.verification.status = "pending".to_string();
+                }
+            }
+            if let Some(latest) = &p.latest_verified_version
+                && !p
+                    .versions
+                    .iter()
+                    .any(|v| &v.version == latest && v.verification.status == "verified")
+            {
+                p.latest_verified_version = None;
+            }
             if p.versions.is_empty() { None } else { Some(p) }
         })
         .collect()
@@ -328,6 +467,11 @@ pub async fn install_from_marketplace(
         ));
     }
 
+    {
+        let conn = db.lock();
+        sync_revoked_versions(&conn, &reg.plugins)?;
+    }
+
     let listing = reg
         .plugins
         .iter()
@@ -355,9 +499,12 @@ pub async fn install_from_marketplace(
             format!("Version '{target_ver}' for '{plugin_id}' is not published in Marketplace")
         })?;
 
+    let verified = is_verified_release(listing, version_entry);
     match version_entry.verification.status.as_str() {
-        "verified" => {}
-        "pending" => {
+        "verified" if verified => {}
+        // Status word alone is not a review: an incomplete "verified" entry
+        // is treated exactly like a pending one.
+        "verified" | "pending" => {
             if !allow_unverified {
                 return Err(format!(
                     "Plugin '{plugin_id}@{target_ver}' is UNVERIFIED (pending maintainer review). Acknowledge risk explicitly (`allow_unverified: true`) before installing."
@@ -422,7 +569,7 @@ pub async fn install_from_marketplace(
         .filter(|s| !s.is_empty())
         .unwrap_or("plugin.tar.gz");
 
-    let is_verified = version_entry.verification.status == "verified";
+    let is_verified = verified;
     let provenance = PluginProvenance {
         repository_url: Some(listing.repository.clone()),
         commit_sha: Some(version_entry.commit_sha.clone()),
@@ -460,4 +607,162 @@ pub async fn install_from_marketplace(
         Some(&version_entry.version),
         Some(&version_entry.manifest_sha256),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listing(
+        status: &str,
+        reviewed_by: Option<&str>,
+        reviewed_at: Option<&str>,
+        latest: Option<&str>,
+    ) -> MarketplaceListing {
+        MarketplaceListing {
+            schema_version: "1.0.0".to_string(),
+            plugin_id: "vendor.sample".to_string(),
+            name: "Sample".to_string(),
+            description: "Sample".to_string(),
+            plugin_type: crate::contracts::PluginType::Platform,
+            license: "MIT".to_string(),
+            repository: "https://github.com/org/repo".to_string(),
+            homepage: None,
+            author: MarketplaceAuthor {
+                name: "Vendor".to_string(),
+                url: None,
+                contact: None,
+            },
+            latest_verified_version: latest.map(str::to_string),
+            permissions: Vec::new(),
+            provides_evidence_types: Vec::new(),
+            requires_evidence_types: Vec::new(),
+            framework: None,
+            framework_version: None,
+            versions: vec![MarketplaceVersionEntry {
+                version: "0.1.0".to_string(),
+                commit_sha: "a".repeat(40),
+                archive_url: "https://example.com/plugin.tgz".to_string(),
+                artifact_sha256: "b".repeat(64),
+                manifest_sha256: "c".repeat(64),
+                sdk_version: ">=0.1.0,<0.2.0".to_string(),
+                runtime: None,
+                release_notes: String::new(),
+                published_at: "2026-12-28T12:00:00Z".to_string(),
+                verification: MarketplaceVerification {
+                    status: status.to_string(),
+                    reviewed_by: reviewed_by.map(str::to_string),
+                    reviewed_at: reviewed_at.map(str::to_string),
+                    notes: None,
+                },
+            }],
+        }
+    }
+
+    #[test]
+    fn verified_requires_named_reviewer_date_and_version_match() {
+        let ok = listing(
+            "verified",
+            Some("PragneshKumar S. Singh"),
+            Some("2026-12-31T00:00:00Z"),
+            Some("0.1.0"),
+        );
+        assert!(is_verified_release(&ok, &ok.versions[0]));
+
+        for bad in [
+            listing(
+                "verified",
+                None,
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.1.0"),
+            ),
+            listing(
+                "verified",
+                Some("maintainer-team"),
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.1.0"),
+            ),
+            listing(
+                "verified",
+                Some("VayuX Systems LLP"),
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.1.0"),
+            ),
+            listing(
+                "verified",
+                Some("PragneshKumar S. Singh"),
+                None,
+                Some("0.1.0"),
+            ),
+            listing(
+                "verified",
+                Some("PragneshKumar S. Singh"),
+                Some("not-a-date"),
+                Some("0.1.0"),
+            ),
+            listing(
+                "verified",
+                Some("PragneshKumar S. Singh"),
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.2.0"),
+            ),
+            listing(
+                "verified",
+                Some("PragneshKumar S. Singh"),
+                Some("2026-12-31T00:00:00Z"),
+                None,
+            ),
+            listing(
+                "pending",
+                Some("PragneshKumar S. Singh"),
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.1.0"),
+            ),
+            listing(
+                "revoked",
+                Some("PragneshKumar S. Singh"),
+                Some("2026-12-31T00:00:00Z"),
+                Some("0.1.0"),
+            ),
+        ] {
+            assert!(!is_verified_release(&bad, &bad.versions[0]), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn incomplete_verified_is_presented_as_pending() {
+        let filtered = filter_valid_pinned_listings(vec![listing(
+            "verified",
+            Some("maintainer-team"),
+            None,
+            Some("0.1.0"),
+        )]);
+        assert_eq!(filtered[0].versions[0].verification.status, "pending");
+        assert_eq!(filtered[0].latest_verified_version, None);
+    }
+
+    #[test]
+    fn revoked_versions_are_synced_and_checked() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE revoked_plugin_versions (
+                plugin_id TEXT NOT NULL, version TEXT NOT NULL, notes TEXT,
+                synced_at TEXT NOT NULL, PRIMARY KEY (plugin_id, version));",
+        )
+        .unwrap();
+        let revoked = listing("revoked", None, None, None);
+        let synced = sync_revoked_versions(&conn, std::slice::from_ref(&revoked)).unwrap();
+        assert_eq!(
+            synced,
+            vec![("vendor.sample".to_string(), "0.1.0".to_string())]
+        );
+        assert!(is_version_revoked(&conn, "vendor.sample", "0.1.0").unwrap());
+        assert!(!is_version_revoked(&conn, "vendor.sample", "0.2.0").unwrap());
+        assert!(!is_version_revoked(&conn, "other.plugin", "0.1.0").unwrap());
+
+        // A later registry that no longer revokes the version clears it.
+        let restored = listing("pending", None, None, None);
+        sync_revoked_versions(&conn, &[restored]).unwrap();
+        assert!(!is_version_revoked(&conn, "vendor.sample", "0.1.0").unwrap());
+    }
 }

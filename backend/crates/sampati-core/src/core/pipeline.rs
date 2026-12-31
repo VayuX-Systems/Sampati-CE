@@ -18,6 +18,7 @@ use crate::core::common_controls::{
 };
 use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
 use crate::core::extensions::AppExtensionHooks;
+use crate::core::marketplace::is_version_revoked;
 use crate::core::normalizer::normalize_evidence_record;
 use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
 use crate::core::posture::record_posture_snapshot_filtered;
@@ -100,6 +101,31 @@ fn json_to_map(v: &Value) -> MapValue {
         .unwrap_or_default()
 }
 
+/// A version revoked in the marketplace registry stops running: collection
+/// and health checks refuse before any secret is decrypted or plugin code
+/// executes, even if the version was installed before it was revoked.
+fn ensure_not_revoked(conn: &Connection, instance: &PluginInstanceRow) -> Result<(), String> {
+    let installed_version: Option<String> = conn
+        .query_row(
+            "SELECT version FROM installed_plugins WHERE plugin_id = ?1",
+            params![&instance.plugin_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    for version in
+        std::iter::once(instance.plugin_version.as_str()).chain(installed_version.as_deref())
+    {
+        if is_version_revoked(conn, &instance.plugin_id, version)? {
+            return Err(format!(
+                "Plugin '{}' version {} has been revoked in the marketplace registry and will not run. Update to a non-revoked version or uninstall it.",
+                instance.plugin_id, version
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub async fn test_instance_connection(
     db: &Database,
     scope: &TenantScope,
@@ -126,6 +152,7 @@ pub async fn test_instance_connection(
                 instance.display_name, instance.plugin_id
             ));
         }
+        ensure_not_revoked(&conn, &instance)?;
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };
@@ -185,7 +212,7 @@ pub async fn test_instance_connection(
     Ok(result)
 }
 
-fn persist_evidence_record(
+pub(crate) fn persist_evidence_record(
     conn: &Connection,
     scope: &TenantScope,
     instance_id: &str,
@@ -274,6 +301,7 @@ pub async fn collect_for_instance(
                 instance.display_name, instance.plugin_id
             ));
         }
+        ensure_not_revoked(&conn, &instance)?;
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };
