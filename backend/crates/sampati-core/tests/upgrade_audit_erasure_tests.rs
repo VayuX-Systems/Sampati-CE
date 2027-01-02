@@ -1220,3 +1220,64 @@ fn upgrade_from_genuine_v2_creates_common_control_tables_and_preserves_data() {
         .unwrap();
     assert_eq!(key_name, "CI Key");
 }
+
+#[test]
+fn historical_upgrades_pass_foreign_key_check_and_reopen_idempotently() {
+    // Follow-up to issue #212: integrity_check alone does not report
+    // foreign-key violations, and reopening an upgraded database must not
+    // run the migration (or record it) a second time.
+    let fixtures: [(&str, &str, i64); 7] = [
+        ("v1", SCHEMA_V1_SQL, 1),
+        ("v2", SCHEMA_V2_SQL, 2),
+        ("v7a", SCHEMA_V7A_SQL, 7),
+        ("v7b", SCHEMA_V7B_SQL, 7),
+        ("v10", SCHEMA_V10_SQL, 10),
+        ("v11", SCHEMA_V11_SQL, 11),
+        ("v13", SCHEMA_V13_SQL, 13),
+    ];
+    for (name, fixture_sql, from_version) in fixtures {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(format!("sampati-{name}.db"));
+        create_historical_db(&path, fixture_sql, HISTORICAL_BASE_SEED);
+
+        let history_rows = {
+            let db = Database::open(&path).unwrap();
+            assert!(db.migration_status().migrated, "{name} must migrate");
+            assert_eq!(db.migration_status().from_version, from_version);
+            assert_eq!(
+                db.schema_version().unwrap(),
+                Database::CURRENT_SCHEMA_VERSION,
+                "{name} must reach the current schema"
+            );
+            let conn = db.lock();
+            let mut stmt = conn.prepare("PRAGMA foreign_key_check").unwrap();
+            let violations = stmt
+                .query_map([], |r| r.get::<_, String>(0))
+                .unwrap()
+                .count();
+            assert_eq!(violations, 0, "{name} upgrade left foreign-key violations");
+            conn.query_row("SELECT COUNT(*) FROM migration_history", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap()
+        };
+
+        let db = Database::open(&path).unwrap();
+        assert!(
+            !db.migration_status().migrated,
+            "{name} must not migrate again on reopen"
+        );
+        assert_eq!(
+            db.schema_version().unwrap(),
+            Database::CURRENT_SCHEMA_VERSION
+        );
+        let conn = db.lock();
+        let history_after: i64 = conn
+            .query_row("SELECT COUNT(*) FROM migration_history", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            history_after, history_rows,
+            "{name} reopen must not record another migration"
+        );
+    }
+}
