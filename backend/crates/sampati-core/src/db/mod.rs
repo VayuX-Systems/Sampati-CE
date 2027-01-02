@@ -177,6 +177,118 @@ pub fn audit_entry_hash(
     hex::encode(hasher.finalize())
 }
 
+/// Structured migration failure preserving stage, original SQLite error,
+/// and rollback outcome so startup errors can report the exact cause and
+/// backup path without swallowing rollback failures (issue #212).
+#[derive(Debug, Clone)]
+struct MigrationError {
+    stage: String,
+    cause: String,
+    rolled_back: bool,
+    rollback_error: Option<String>,
+}
+
+impl MigrationError {
+    fn format_for_startup(
+        &self,
+        db_path: Option<&Path>,
+        from_version: i64,
+        to_version: i64,
+        backup_path: Option<&Path>,
+    ) -> String {
+        let target = db_path
+            .map(|p| format!("'{}'", p.display()))
+            .unwrap_or_else(|| "in-memory database".to_string());
+        let rollback_note = match &self.rollback_error {
+            Some(rb) => format!("Transaction rollback also failed ({rb})."),
+            None if self.rolled_back => "Transaction rolled back cleanly.".to_string(),
+            None => "No transaction was active.".to_string(),
+        };
+        match backup_path {
+            Some(bp) => format!(
+                "Database upgrade failed for {target} (schema v{from_version} -> v{to_version}) during {}: {}. {rollback_note} Pre-migration backup is preserved at '{}'.",
+                self.stage,
+                self.cause,
+                bp.display()
+            ),
+            None => format!(
+                "Database initialization failed for {target} (schema v{from_version} -> v{to_version}) during {}: {}. {rollback_note}",
+                self.stage, self.cause
+            ),
+        }
+    }
+}
+
+/// Cross-process and cross-thread OS advisory file lock guarding the
+/// pre-migration backup + schema upgrade window (issue #212).
+///
+/// Uses `std::fs::File::try_lock()` (`flock` on Unix, `LockFileEx` on Windows).
+/// The lockfile is never unlinked so concurrent openers always lock the same
+/// inode (avoiding unlink races), and the OS kernel releases the lock
+/// automatically if the owning process crashes — eliminating stale-lock
+/// stealing races completely.
+struct MigrationLockGuard {
+    file: std::fs::File,
+}
+
+impl MigrationLockGuard {
+    fn acquire(db_path: &Path) -> Result<Self, String> {
+        Self::acquire_with_timeout(
+            db_path,
+            std::time::Duration::from_millis(u64::from(BUSY_TIMEOUT_MS)),
+        )
+    }
+
+    fn acquire_with_timeout(db_path: &Path, timeout: std::time::Duration) -> Result<Self, String> {
+        let stem = db_path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "sampati".to_string());
+        let dir = db_path.parent().unwrap_or_else(|| Path::new("."));
+        let lock_path = dir.join(format!("{stem}.migration.lock"));
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&lock_path)
+            .map_err(|e| {
+                format!(
+                    "Failed opening migration lock '{}': {e}",
+                    lock_path.display()
+                )
+            })?;
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(Self { file }),
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    if std::time::Instant::now() >= deadline {
+                        return Err(format!(
+                            "Timed out waiting for migration lock '{}' while upgrading '{}'. Another Sampati process may still be migrating this database.",
+                            lock_path.display(),
+                            db_path.display()
+                        ));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                Err(std::fs::TryLockError::Error(e)) => {
+                    return Err(format!(
+                        "Failed acquiring migration lock '{}': {e}",
+                        lock_path.display()
+                    ));
+                }
+            }
+        }
+    }
+}
+
+impl Drop for MigrationLockGuard {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 impl Database {
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent()
@@ -185,27 +297,20 @@ impl Database {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Failed creating DB directory: {e}"))?;
         }
-        // Issue #151: an upgrade must never migrate an existing
-        // installation without a backup, and a downgrade must refuse
-        // visibly with the data untouched. Peek at the schema version
-        // before anything writes to the file.
+        // Issue #151 / #212: an upgrade must never migrate an existing
+        // installation without a verified backup, must not accumulate
+        // duplicate identical backups on crash loops or concurrent starts,
+        // and a downgrade must refuse visibly with the data untouched.
+        let mut backup_path_full: Option<std::path::PathBuf> = None;
         let mut backup_file: Option<String> = None;
         let mut from_version = 0i64;
         let mut had_data = false;
+        let mut migration_lock: Option<MigrationLockGuard> = None;
+
         if path.is_file() && std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) > 0 {
-            let peek =
-                Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
-            from_version = peek
-                .query_row("PRAGMA user_version", [], |row| row.get(0))
-                .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
-            let table_count: i64 = peek
-                .query_row(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-                    [],
-                    |row| row.get(0),
-                )
-                .map_err(|e| format!("Failed inspecting SQLite schema: {e}"))?;
-            had_data = table_count > 0;
+            let (ver, has_tables) = Self::peek_schema_state(path)?;
+            from_version = ver;
+            had_data = has_tables;
             if from_version > Self::CURRENT_SCHEMA_VERSION {
                 return Err(format!(
                     "Database schema version {from_version} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
@@ -213,36 +318,39 @@ impl Database {
                 ));
             }
             if had_data && from_version < Self::CURRENT_SCHEMA_VERSION {
-                let backup_path = Self::pre_migration_backup_path(path, from_version);
-                eprintln!(
-                    "Sampati: upgrading database schema v{from_version} -> v{}; taking automatic pre-migration backup at {}",
-                    Self::CURRENT_SCHEMA_VERSION,
-                    backup_path.display()
-                );
-                peek.execute(
-                    "VACUUM INTO ?1",
-                    rusqlite::params![backup_path.to_string_lossy()],
-                )
-                .map_err(|e| {
-                    format!(
-                        "Refusing to migrate schema v{from_version} -> v{}: automatic pre-migration backup to '{}' failed ({e}). Your data was not touched; free disk space or fix permissions and restart.",
-                        Self::CURRENT_SCHEMA_VERSION,
-                        backup_path.display()
-                    )
-                })?;
-                backup_file = backup_path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string());
+                // Serialize concurrent startups across threads/processes so
+                // version re-check, backup deduplication, and migration run
+                // without racing to create duplicate permanent backups.
+                migration_lock = Some(MigrationLockGuard::acquire(path)?);
+                let (rechecked_ver, rechecked_tables) = Self::peek_schema_state(path)?;
+                from_version = rechecked_ver;
+                had_data = rechecked_tables;
+                if from_version > Self::CURRENT_SCHEMA_VERSION {
+                    return Err(format!(
+                        "Database schema version {from_version} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
+                        Self::CURRENT_SCHEMA_VERSION
+                    ));
+                }
+                if had_data && from_version < Self::CURRENT_SCHEMA_VERSION {
+                    let bp = Self::ensure_pre_migration_backup(path, from_version)?;
+                    backup_file = bp.file_name().map(|n| n.to_string_lossy().to_string());
+                    backup_path_full = Some(bp);
+                }
             }
-            drop(peek);
         }
         let first = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
-        let first = Self::init_conn(first).map_err(|e| match &backup_file {
-            Some(name) => format!(
-                "{e} Migration stopped; the pre-migration backup '{name}' beside the database holds your data as it was before the upgrade."
-            ),
-            None => e,
+        let first = Self::init_conn_inner(first).map_err(|e| {
+            e.format_for_startup(
+                Some(path),
+                from_version,
+                Self::CURRENT_SCHEMA_VERSION,
+                backup_path_full.as_deref(),
+            )
         })?;
+        // Migration (if any) succeeded; release the exclusive migration lock
+        // before opening the remaining pooled connections.
+        drop(migration_lock);
+
         let mut conns = vec![first];
         for _ in 1..DB_POOL_SIZE {
             let conn = Connection::open(path)
@@ -287,6 +395,181 @@ impl Database {
             }
         }
         Ok(db)
+    }
+
+    fn peek_schema_state(path: &Path) -> Result<(i64, bool), String> {
+        let peek = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
+        let _ = peek.execute_batch(&format!("PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};"));
+        let version: i64 = peek
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
+        let table_count: i64 = peek
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed inspecting SQLite schema: {e}"))?;
+        Ok((version, table_count > 0))
+    }
+
+    /// Create or reuse an identical, integrity-verified pre-migration backup
+    /// (issue #212). Caller must hold `MigrationLockGuard`.
+    fn ensure_pre_migration_backup(
+        path: &Path,
+        from_version: i64,
+    ) -> Result<std::path::PathBuf, String> {
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "sampati".to_string());
+        let dir = path.parent().unwrap_or_else(|| Path::new("."));
+        let prefix = format!(
+            "{stem}.pre-migration-v{from_version}-to-v{}-",
+            Self::CURRENT_SCHEMA_VERSION
+        );
+
+        // Clean up any orphaned temp snapshots left by earlier hard crashes.
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with(&format!("{stem}.pre-migration-")) && name.ends_with(".tmp") {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+
+        let tmp_path = dir.join(format!(
+            "{stem}.pre-migration-v{from_version}-to-v{}.{}.{}.tmp",
+            Self::CURRENT_SCHEMA_VERSION,
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+
+        {
+            let peek =
+                Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
+            let _ = peek.execute_batch(&format!("PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};"));
+            if let Err(e) = peek.execute(
+                "VACUUM INTO ?1",
+                rusqlite::params![tmp_path.to_string_lossy()],
+            ) {
+                let _ = std::fs::remove_file(&tmp_path);
+                return Err(format!(
+                    "Refusing to migrate '{}' (schema v{from_version} -> v{}): automatic pre-migration backup failed ({e}). Your data was not touched; free disk space or fix permissions and restart.",
+                    path.display(),
+                    Self::CURRENT_SCHEMA_VERSION
+                ));
+            }
+        }
+
+        let tmp_len = match std::fs::metadata(&tmp_path) {
+            Ok(m) => m.len(),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp_path);
+                return Err(format!("Failed inspecting temporary backup: {e}"));
+            }
+        };
+        let tmp_hash = match Self::sha256_file(&tmp_path) {
+            Ok(h) => h,
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp_path);
+                return Err(format!("Failed hashing temporary backup: {e}"));
+            }
+        };
+
+        // Check existing permanent backups for the same (from_version, to_version).
+        let mut candidates: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_file()
+                    && p.file_name()
+                        .map(|n| {
+                            let s = n.to_string_lossy();
+                            s.starts_with(&prefix) && s.ends_with(".db.bak")
+                        })
+                        .unwrap_or(false)
+            })
+            .collect();
+        candidates.sort();
+
+        for candidate in candidates {
+            let cand_len = std::fs::metadata(&candidate).map(|m| m.len()).unwrap_or(0);
+            if cand_len != tmp_len {
+                continue;
+            }
+            if let Ok(cand_hash) = Self::sha256_file(&candidate)
+                && cand_hash == tmp_hash
+                && Self::verify_backup_snapshot(&candidate, from_version)
+            {
+                let _ = std::fs::remove_file(&tmp_path);
+                eprintln!(
+                    "Sampati: upgrading database schema v{from_version} -> v{}; reusing identical verified pre-migration backup at {}",
+                    Self::CURRENT_SCHEMA_VERSION,
+                    candidate.display()
+                );
+                return Ok(candidate);
+            }
+        }
+
+        let final_path = Self::pre_migration_backup_path(path, from_version);
+        if let Err(e) = std::fs::rename(&tmp_path, &final_path) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(format!(
+                "Refusing to migrate '{}' (schema v{from_version} -> v{}): failed finalizing pre-migration backup to '{}' ({e}). Your data was not touched.",
+                path.display(),
+                Self::CURRENT_SCHEMA_VERSION,
+                final_path.display()
+            ));
+        }
+        eprintln!(
+            "Sampati: upgrading database schema v{from_version} -> v{}; taking automatic pre-migration backup at {}",
+            Self::CURRENT_SCHEMA_VERSION,
+            final_path.display()
+        );
+        Ok(final_path)
+    }
+
+    fn sha256_file(path: &Path) -> Result<String, String> {
+        use sha2::{Digest, Sha256};
+        use std::io::Read as _;
+        let mut file = std::fs::File::open(path)
+            .map_err(|e| format!("Failed opening '{}' for hashing: {e}", path.display()))?;
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            let n = file
+                .read(&mut buf)
+                .map_err(|e| format!("Failed reading '{}' for hashing: {e}", path.display()))?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        Ok(hex::encode(hasher.finalize()))
+    }
+
+    fn verify_backup_snapshot(path: &Path, expected_version: i64) -> bool {
+        let Ok(conn) = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        ) else {
+            return false;
+        };
+        let ver_ok = conn
+            .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .map(|v| v == expected_version)
+            .unwrap_or(false);
+        if !ver_ok {
+            return false;
+        }
+        conn.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))
+            .map(|s| s.eq_ignore_ascii_case("ok"))
+            .unwrap_or(false)
     }
 
     fn pre_migration_backup_path(path: &Path, from_version: i64) -> std::path::PathBuf {
@@ -381,252 +664,287 @@ impl Database {
     }
 
     fn init_conn(conn: Connection) -> Result<Connection, String> {
+        Self::init_conn_inner(conn)
+            .map_err(|e| e.format_for_startup(None, 0, Self::CURRENT_SCHEMA_VERSION, None))
+    }
+
+    fn init_conn_inner(conn: Connection) -> Result<Connection, MigrationError> {
         // WAL is what makes concurrent readers possible while a write
-        // is in progress; it persists in the database file.
+        // is in progress; it persists in the database file. Must run
+        // outside any transaction.
         conn.execute_batch("PRAGMA journal_mode = WAL;")
-            .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
-        Self::configure_conn(&conn)?;
+            .map_err(|e| MigrationError {
+                stage: "SQLite WAL configuration".to_string(),
+                cause: e.to_string(),
+                rolled_back: false,
+                rollback_error: None,
+            })?;
+        Self::configure_conn(&conn).map_err(|cause| MigrationError {
+            stage: "SQLite connection configuration".to_string(),
+            cause,
+            rolled_back: false,
+            rollback_error: None,
+        })?;
         let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
+            .map_err(|e| MigrationError {
+                stage: "reading SQLite user_version".to_string(),
+                cause: e.to_string(),
+                rolled_back: false,
+                rollback_error: None,
+            })?;
         if current > Self::CURRENT_SCHEMA_VERSION {
-            return Err(format!(
-                "Database schema version {current} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
-                Self::CURRENT_SCHEMA_VERSION
-            ));
+            return Err(MigrationError {
+                stage: "schema version check".to_string(),
+                cause: format!(
+                    "Database schema version {current} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
+                    Self::CURRENT_SCHEMA_VERSION
+                ),
+                rolled_back: false,
+                rollback_error: None,
+            });
         }
 
-        conn.execute_batch(SCHEMA_SQL)
-            .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
-        Self::run_migrations(&conn, current)?;
+        if current == 0 {
+            // Fresh database: create base tables first so migrations v1..v14
+            // can add their indexes, triggers, FTS5 tables, and version stamps.
+            Self::run_in_tx(&conn, "base schema initialization", |c| {
+                c.execute_batch(SCHEMA_SQL)
+                    .map_err(|e| format!("Failed initializing SQLite schema: {e}"))
+            })?;
+            Self::run_migrations(&conn, current)?;
+        } else {
+            // Existing database: run numbered migrations first so a failed
+            // migration rolls back cleanly without leaving future SCHEMA_SQL
+            // tables behind, then apply SCHEMA_SQL idempotently to ensure
+            // every table, view, and base index exists (#212).
+            Self::run_migrations(&conn, current)?;
+            Self::run_in_tx(&conn, "base schema initialization", |c| {
+                c.execute_batch(SCHEMA_SQL)
+                    .map_err(|e| format!("Failed initializing SQLite schema: {e}"))
+            })?;
+        }
+        // Issue #212: two historical features shared schema v7, so a
+        // database at v7 (or higher) may still lack
+        // `manual_evidence_uploads.attestation`. Repair it unconditionally
+        // whenever absent, regardless of recorded `user_version`.
+        let has_attestation =
+            Self::table_has_column(&conn, "manual_evidence_uploads", "attestation").map_err(
+                |cause| MigrationError {
+                    stage: "schema repair check (manual_evidence_uploads.attestation)".to_string(),
+                    cause,
+                    rolled_back: false,
+                    rollback_error: None,
+                },
+            )?;
+        if !has_attestation {
+            Self::run_in_tx(
+                &conn,
+                "schema repair (manual_evidence_uploads.attestation)",
+                Self::migrate_manual_evidence_attestation,
+            )?;
+        }
         Ok(conn)
     }
 
     pub const CURRENT_SCHEMA_VERSION: i64 = 14;
 
-    fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
-        if current < 1 {
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting migration transaction: {e}"))?;
-            let res = Self::migrate_installed_plugins_columns(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 1;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 1: {e}"))
+    /// Run a schema or migration step inside a single `BEGIN IMMEDIATE`
+    /// transaction. Prevents nested transactions and preserves any rollback
+    /// failure alongside the original error (issue #212).
+    fn run_in_tx<F>(conn: &Connection, stage: &str, f: F) -> Result<(), MigrationError>
+    where
+        F: FnOnce(&Connection) -> Result<(), String>,
+    {
+        if !conn.is_autocommit() {
+            return Err(MigrationError {
+                stage: stage.to_string(),
+                cause: "nested transaction detected; connection is already inside an active transaction".to_string(),
+                rolled_back: false,
+                rollback_error: None,
             });
-            match res {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+        }
+        conn.execute_batch("BEGIN IMMEDIATE;")
+            .map_err(|e| MigrationError {
+                stage: stage.to_string(),
+                cause: format!("Failed starting transaction: {e}"),
+                rolled_back: false,
+                rollback_error: None,
+            })?;
+        match f(conn) {
+            Ok(()) => match conn.execute_batch("COMMIT;") {
+                Ok(()) => Ok(()),
+                Err(commit_err) => {
+                    let (rolled_back, rollback_error) = if !conn.is_autocommit() {
+                        match conn.execute_batch("ROLLBACK;") {
+                            Ok(()) => (true, None),
+                            Err(rb_err) => (false, Some(rb_err.to_string())),
+                        }
+                    } else {
+                        (false, None)
+                    };
+                    Err(MigrationError {
+                        stage: stage.to_string(),
+                        cause: format!("Failed committing transaction: {commit_err}"),
+                        rolled_back,
+                        rollback_error,
+                    })
                 }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
+            },
+            Err(cause) => {
+                let (rolled_back, rollback_error) = if !conn.is_autocommit() {
+                    match conn.execute_batch("ROLLBACK;") {
+                        Ok(()) => (true, None),
+                        Err(rb_err) => (false, Some(rb_err.to_string())),
+                    }
+                } else {
+                    (false, None)
+                };
+                Err(MigrationError {
+                    stage: stage.to_string(),
+                    cause,
+                    rolled_back,
+                    rollback_error,
+                })
             }
+        }
+    }
+
+    fn run_migration_tx<F>(
+        conn: &Connection,
+        target_version: i64,
+        step_name: &str,
+        f: F,
+    ) -> Result<(), MigrationError>
+    where
+        F: FnOnce(&Connection) -> Result<(), String>,
+    {
+        let stage = format!("migration v{target_version} ({step_name})");
+        Self::run_in_tx(conn, &stage, |c| {
+            f(c)?;
+            c.execute_batch(&format!("PRAGMA user_version = {target_version};"))
+                .map_err(|e| {
+                    format!("Failed updating SQLite user_version to {target_version}: {e}")
+                })
+        })
+    }
+
+    fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+        let mut stmt = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .map_err(|e| format!("Failed inspecting {table} columns: {e}"))?;
+        let exists = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing {table} columns: {e}"))?
+            .filter_map(Result::ok)
+            .any(|name| name == column);
+        Ok(exists)
+    }
+
+    fn run_migrations(conn: &Connection, current: i64) -> Result<(), MigrationError> {
+        if current < 1 {
+            Self::run_migration_tx(
+                conn,
+                1,
+                "installed_plugins_columns",
+                Self::migrate_installed_plugins_columns,
+            )?;
         }
         if current < 2 {
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting integration migration: {e}"))?;
-            let result = conn
-                .execute_batch(INTEGRATION_V2_SQL)
-                .and_then(|_| conn.execute_batch("PRAGMA user_version = 2;"));
-            if let Err(err) = result {
-                let _ = conn.execute_batch("ROLLBACK;");
-                return Err(format!("Failed migrating integration tables: {err}"));
-            }
-            conn.execute_batch("COMMIT;")
-                .map_err(|e| format!("Failed committing integration migration: {e}"))?;
+            Self::run_migration_tx(conn, 2, "integration_tables", |c| {
+                c.execute_batch(INTEGRATION_V2_SQL)
+                    .map_err(|e| format!("Failed migrating integration tables: {e}"))
+            })?;
         }
         if current < 3 {
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting common-control migration: {e}"))?;
-            let result = Self::migrate_manual_evidence_common_control(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 3;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 3: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            Self::run_migration_tx(
+                conn,
+                3,
+                "manual_evidence_common_control",
+                Self::migrate_manual_evidence_common_control,
+            )?;
         }
         if current < 4 {
             // Auto-mapping tables (review queue + plugin provenance) ship in
             // schema.sql as CREATE TABLE IF NOT EXISTS, which already ran
-            // above; this step only records the version.
-            conn.execute_batch("PRAGMA user_version = 4;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 4: {e}"))?;
+            // above; record the version atomically.
+            Self::run_migration_tx(conn, 4, "auto_mapping_tables", |_| Ok(()))?;
         }
         if current < 5 {
             // Citation-architecture tables (framework metadata + clauses)
             // ship in schema.sql as CREATE TABLE IF NOT EXISTS, which
-            // already ran above; this step only records the version.
-            conn.execute_batch("PRAGMA user_version = 5;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 5: {e}"))?;
+            // already ran above; record the version atomically.
+            Self::run_migration_tx(conn, 5, "citation_architecture", |_| Ok(()))?;
         }
         if current < 6 {
             // users.token_version: session generation bumped on password
             // reset/change so every older session is revoked at once.
-            Self::migrate_users_token_version(conn)?;
-            conn.execute_batch("PRAGMA user_version = 6;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))?;
+            Self::run_migration_tx(
+                conn,
+                6,
+                "users_token_version",
+                Self::migrate_users_token_version,
+            )?;
         }
         if current < 7 {
-            // revoked_plugin_versions ships in schema.sql as CREATE TABLE IF
-            // NOT EXISTS, which already ran above; record the version only.
-            conn.execute_batch("PRAGMA user_version = 7;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
-        }
-        if current < 7 {
-            // manual_evidence_uploads.attestation: the uploader's statement
-            // that the document is what it claims to be. Legacy rows keep
-            // '' and therefore no longer pass a control on upload alone.
-            Self::migrate_manual_evidence_attestation(conn)?;
-            conn.execute_batch("PRAGMA user_version = 7;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+            // Consolidated v7 step: revoked_plugin_versions ships in
+            // schema.sql, and manual_evidence_uploads.attestation is added
+            // here (and also repaired unconditionally after run_migrations
+            // for any DB that landed on the earlier v7 without attestation).
+            Self::run_migration_tx(
+                conn,
+                7,
+                "revoked_plugins_and_attestation",
+                Self::migrate_manual_evidence_attestation,
+            )?;
         }
         if current < 8 {
             // entities.focus_framework: the framework chosen during setup
-            // whose posture headlines the dashboard (issue #128). NULL
-            // means no focus chosen; headline falls back to all frameworks.
-            Self::migrate_entities_focus_framework(conn)?;
-            conn.execute_batch("PRAGMA user_version = 8;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 8: {e}"))?;
+            // whose posture headlines the dashboard (issue #128).
+            Self::run_migration_tx(
+                conn,
+                8,
+                "entities_focus_framework",
+                Self::migrate_entities_focus_framework,
+            )?;
         }
         if current < 9 {
-            // Audit hash chain + salted commitments (issue #151):
-            // tampering with history becomes detectable, and lawful
-            // erasure can scrub personal data without breaking the
-            // chain. One transaction: either the whole chain lands
-            // or the database stays at v8.
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting audit-chain migration: {e}"))?;
-            let result = Self::migrate_audit_hash_chain(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 9;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 9: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            // Audit hash chain + salted commitments (issue #151).
+            Self::run_migration_tx(conn, 9, "audit_hash_chain", Self::migrate_audit_hash_chain)?;
         }
         if current < 10 {
             // Recorded sessions (issue #146): user_sessions ships in
-            // schema.sql as CREATE TABLE IF NOT EXISTS, which already
-            // ran above; record the version only. This is v10, not
-            // v9: v9 is the audit hash chain (issue #151), which
-            // reached Development first, so an installation already
-            // on v9 must still run this step and a v10 database must
-            // refuse to open under v9 code.
-            conn.execute_batch("PRAGMA user_version = 10;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 10: {e}"))?;
+            // schema.sql; record the version atomically.
+            Self::run_migration_tx(conn, 10, "user_sessions", |_| Ok(()))?;
         }
         if current < 11 {
-            // Finding remediation workflow + applied applicability
-            // answers (issue #143). New columns carry defaults, and
-            // applicability_answers ships in schema.sql above; the
-            // column adds are guarded so a partially upgraded database
-            // can re-run this step safely. This is v11: v10 is the
-            // recorded-sessions step (issue #146), which reached
-            // Development first.
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting finding-workflow migration: {e}"))?;
-            let result = Self::migrate_finding_workflow(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 11;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 11: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            // Finding remediation workflow + applied applicability answers
+            // (issue #143) plus its column-dependent indexes (#212).
+            Self::run_migration_tx(conn, 11, "finding_workflow", Self::migrate_finding_workflow)?;
         }
         if current < 12 {
-            // installed_plugins.tree_sha256 (issue #147): whole-tree
-            // integrity hash recorded at install and re-verified on sync
-            // and before collection, so tampering with any plugin file
-            // is detected. Existing rows keep NULL and are baselined on
-            // first sync (trust on first use, surfaced as such). This is
-            // v12: v11 is the finding remediation workflow (issue #143),
-            // which reached Development first.
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting plugin-integrity migration: {e}"))?;
-            let result = Self::migrate_installed_plugins_tree_hash(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 12;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 12: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            // installed_plugins.tree_sha256 (issue #147).
+            Self::run_migration_tx(
+                conn,
+                12,
+                "installed_plugins_tree_hash",
+                Self::migrate_installed_plugins_tree_hash,
+            )?;
         }
         if current < 13 {
-            // Scale foundations (issue #145): FTS5 search indexes,
-            // worker retry/recovery columns and indexes, and webhook
-            // events recorded only when a subscription wants them.
-            // One transaction: either the whole step lands or the
-            // database stays at v12. This is v13: v11 is the finding
-            // remediation workflow (issue #143) and v12 the plugin
-            // integrity hash (issue #147), which reached Development
-            // first, so a v12 installation must still run this step
-            // and a v13 database must refuse to open under older code.
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting scale migration: {e}"))?;
-            let result = Self::migrate_scale_v13(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 13;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 13: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            // Scale foundations (issue #145): FTS5 search indexes, worker
+            // retry/recovery columns and indexes, subscription-gated webhooks.
+            Self::run_migration_tx(conn, 13, "scale_fts_and_worker", Self::migrate_scale_v13)?;
         }
         if current < 14 {
             // Evidence expiry, soft-stale resource reconciliation and
             // mandatory review dates for risk decisions (issue #216).
-            conn.execute_batch("BEGIN IMMEDIATE;")
-                .map_err(|e| format!("Failed starting evidence expiry migration: {e}"))?;
-            let result = Self::migrate_evidence_expiry_v14(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 14;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 14: {e}"))
-            });
-            match result {
-                Ok(()) => {
-                    conn.execute_batch("COMMIT;")
-                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
-                }
-                Err(err) => {
-                    let _ = conn.execute_batch("ROLLBACK;");
-                    return Err(err);
-                }
-            }
+            Self::run_migration_tx(
+                conn,
+                14,
+                "evidence_expiry",
+                Self::migrate_evidence_expiry_v14,
+            )?;
         }
         Ok(())
     }
@@ -891,6 +1209,23 @@ impl Database {
                 }
             }
         }
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS applicability_answers (
+                 org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                 entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                 answers_json TEXT NOT NULL,
+                 verdicts_json TEXT NOT NULL DEFAULT '{}',
+                 excluded_frameworks_json TEXT NOT NULL DEFAULT '[]',
+                 updated_by TEXT NOT NULL DEFAULT '',
+                 updated_at TEXT NOT NULL,
+                 PRIMARY KEY (org_id, entity_id)
+             );
+             CREATE INDEX IF NOT EXISTS ix_findings_tenant_remediation
+                 ON findings(org_id, entity_id, remediation_status);
+             CREATE INDEX IF NOT EXISTS ix_findings_tenant_due
+                 ON findings(org_id, entity_id, due_date);",
+        )
+        .map_err(|e| format!("Failed creating v11 finding workflow schema: {e}"))?;
         Ok(())
     }
 
@@ -1115,8 +1450,72 @@ impl Database {
     }
 
     /// Manual evidence may be uploaded once against a common control instead
-    /// of (or as well as) a single framework requirement.
+    /// of (or as well as) a single framework requirement. Also ensures the
+    /// v3 common-control tables exist so genuine pre-v3 (v1/v2) databases can
+    /// run v3..v14 before the final idempotent SCHEMA_SQL pass (issue #212).
     fn migrate_manual_evidence_common_control(conn: &Connection) -> Result<(), String> {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS common_controls (
+                 id TEXT PRIMARY KEY,
+                 title TEXT NOT NULL,
+                 category TEXT NOT NULL DEFAULT 'general',
+                 description TEXT NOT NULL,
+                 evidence_types TEXT NOT NULL DEFAULT '[]',
+                 test TEXT NOT NULL DEFAULT '{}',
+                 manual_evidence TEXT,
+                 owner_role_hint TEXT NOT NULL DEFAULT 'admin',
+                 review_interval_days INTEGER NOT NULL DEFAULT 365,
+                 version INTEGER NOT NULL DEFAULT 1,
+                 status TEXT NOT NULL DEFAULT 'active',
+                 source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+                 created_at TEXT NOT NULL,
+                 updated_at TEXT NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS ix_common_controls_category
+                 ON common_controls(category);
+             CREATE TABLE IF NOT EXISTS control_mappings (
+                 id TEXT PRIMARY KEY,
+                 pack TEXT NOT NULL DEFAULT '',
+                 framework TEXT NOT NULL,
+                 framework_version TEXT NOT NULL DEFAULT '',
+                 control_id TEXT NOT NULL,
+                 common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+                 mapping_type TEXT NOT NULL DEFAULT 'related',
+                 delta TEXT,
+                 confidence TEXT NOT NULL DEFAULT 'low',
+                 review_status TEXT NOT NULL DEFAULT 'final',
+                 source TEXT NOT NULL DEFAULT '',
+                 source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+                 created_at TEXT NOT NULL,
+                 updated_at TEXT NOT NULL,
+                 UNIQUE(framework, framework_version, control_id, common_control_id)
+             );
+             CREATE INDEX IF NOT EXISTS ix_control_mappings_control
+                 ON control_mappings(framework, control_id);
+             CREATE INDEX IF NOT EXISTS ix_control_mappings_common
+                 ON control_mappings(common_control_id);
+             CREATE TABLE IF NOT EXISTS common_control_findings (
+                 id TEXT PRIMARY KEY,
+                 org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                 entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                 common_control_id TEXT NOT NULL,
+                 title TEXT NOT NULL,
+                 resource_id TEXT NOT NULL,
+                 status TEXT NOT NULL DEFAULT 'unknown',
+                 reason TEXT NOT NULL,
+                 evidence_ids TEXT NOT NULL DEFAULT '[]',
+                 details TEXT NOT NULL DEFAULT '{}',
+                 first_seen TEXT NOT NULL,
+                 last_seen TEXT NOT NULL,
+                 created_at TEXT NOT NULL,
+                 updated_at TEXT NOT NULL,
+                 UNIQUE(org_id, entity_id, common_control_id, resource_id)
+             );
+             CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status
+                 ON common_control_findings(org_id, entity_id, status);",
+        )
+        .map_err(|e| format!("Failed creating v3 common control tables: {e}"))?;
+
         let mut stmt = conn
             .prepare("PRAGMA table_info(manual_evidence_uploads)")
             .map_err(|e| format!("Failed inspecting manual_evidence_uploads columns: {e}"))?;
@@ -1611,5 +2010,72 @@ mod tests {
             err.contains("newer than this build supports") && err.contains("99"),
             "unexpected error: {err}"
         );
+    }
+
+    #[test]
+    fn migration_lock_cannot_be_stolen_while_held_and_releases_on_drop() {
+        let path = temp_db_path("lock-ownership");
+        let lock_file = path.parent().unwrap().join("test.migration.lock");
+
+        let guard = MigrationLockGuard::acquire(&path).unwrap();
+        assert!(lock_file.is_file());
+
+        // Another caller with a short timeout must block and fail cleanly
+        // without stealing or deleting the active lock.
+        let err =
+            MigrationLockGuard::acquire_with_timeout(&path, std::time::Duration::from_millis(80))
+                .err()
+                .expect("second caller must not steal an active lock");
+        assert!(
+            err.contains("Timed out waiting for migration lock"),
+            "{err}"
+        );
+        assert!(
+            lock_file.is_file(),
+            "failed contender must not delete the active lockfile"
+        );
+
+        // Once the owner drops its guard, the OS lock releases immediately.
+        drop(guard);
+        let guard2 =
+            MigrationLockGuard::acquire_with_timeout(&path, std::time::Duration::from_millis(200))
+                .expect("next caller must acquire lock immediately after release");
+        drop(guard2);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn migration_lock_serializes_concurrent_acquisitions() {
+        use std::sync::atomic::AtomicUsize;
+
+        let path = temp_db_path("lock-concurrent");
+        let active = Arc::new(AtomicUsize::new(0));
+        let max_active = Arc::new(AtomicUsize::new(0));
+        let barrier = Arc::new(std::sync::Barrier::new(4));
+
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            let p = path.clone();
+            let active_c = Arc::clone(&active);
+            let max_c = Arc::clone(&max_active);
+            let b = Arc::clone(&barrier);
+            handles.push(std::thread::spawn(move || {
+                b.wait();
+                let _guard = MigrationLockGuard::acquire(&p).unwrap();
+                let cur = active_c.fetch_add(1, Ordering::SeqCst) + 1;
+                max_c.fetch_max(cur, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                active_c.fetch_sub(1, Ordering::SeqCst);
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        assert_eq!(
+            max_active.load(Ordering::SeqCst),
+            1,
+            "at most one holder may own the migration lock at a time"
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

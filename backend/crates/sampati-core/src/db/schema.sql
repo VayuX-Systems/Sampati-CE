@@ -199,7 +199,9 @@ CREATE INDEX IF NOT EXISTS ix_findings_tenant_last_seen ON findings(org_id, enti
 -- Posture aggregates group findings by framework/control/status (#145).
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework_control_status ON findings(org_id, entity_id, framework, control_id, status);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_status_severity ON findings(org_id, entity_id, status, severity);
-CREATE INDEX IF NOT EXISTS ix_findings_tenant_expiry ON findings(org_id, entity_id, stale_at, status, evidence_expires_at);
+-- Note: ix_findings_tenant_remediation, ix_findings_tenant_due (v11) and
+-- ix_findings_tenant_expiry (v14) depend on columns added in migrations and
+-- are created in their respective migration steps in db/mod.rs (#212).
 
 CREATE TABLE IF NOT EXISTS finding_history (
     id TEXT PRIMARY KEY,
@@ -274,31 +276,10 @@ CREATE INDEX IF NOT EXISTS ix_audit_events_org_at ON audit_events(org_id, at);
 CREATE INDEX IF NOT EXISTS ix_audit_events_org_entity_at ON audit_events(org_id, entity_id, at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ix_audit_events_action ON audit_events(action);
 
--- Append-only, with one narrow exception: a lawful erasure redaction
--- (actor scrubbed to 'erased:<id>' and/or metadata scrubbed, salts
--- destroyed, every chain field identical). Keep in sync with
--- AUDIT_NO_UPDATE_TRIGGER_SQL in db/mod.rs.
-CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
-BEFORE UPDATE ON audit_events
-WHEN NOT (
-    NEW.id = OLD.id AND NEW.org_id = OLD.org_id
-    AND NEW.entity_id IS OLD.entity_id
-    AND NEW.action = OLD.action AND NEW.target = OLD.target
-    AND NEW.at = OLD.at
-    AND NEW.prev_hash IS OLD.prev_hash
-    AND NEW.entry_hash IS OLD.entry_hash
-    AND NEW.actor_commitment IS OLD.actor_commitment
-    AND NEW.metadata_commitment IS OLD.metadata_commitment
-    AND (
-        (NEW.actor LIKE 'erased:%' AND NEW.actor_salt IS NULL
-            AND (NEW.metadata_salt IS OLD.metadata_salt OR NEW.metadata_salt IS NULL))
-        OR (NEW.actor = OLD.actor AND NEW.actor_salt IS OLD.actor_salt
-            AND NEW.metadata_salt IS NULL AND OLD.metadata_salt IS NOT NULL)
-    )
-)
-BEGIN
-    SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
-END;
+-- Append-only: trg_audit_events_no_update references v9 hash-chain columns
+-- and is created by migrate_audit_hash_chain (AUDIT_NO_UPDATE_TRIGGER_SQL in
+-- db/mod.rs) after those columns exist, so upgrading pre-v9 databases cannot
+-- fail during base schema initialization (#212).
 
 CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_delete
 BEFORE DELETE ON audit_events
@@ -495,7 +476,8 @@ CREATE TABLE IF NOT EXISTS common_control_findings (
     UNIQUE(org_id, entity_id, common_control_id, resource_id)
 );
 CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
-CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_expiry ON common_control_findings(org_id, entity_id, stale_at, status, evidence_expires_at);
+-- Note: ix_cc_findings_tenant_expiry depends on v14 columns and is created in
+-- migrate_evidence_expiry_v14 in db/mod.rs (#212).
 
 -- Plugin auto-mapping review queue: incoming plugin controls whose match
 -- against the common control catalogue is uncertain. Strong text matches
@@ -606,8 +588,6 @@ CREATE TABLE IF NOT EXISTS applicability_answers (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (org_id, entity_id)
 );
-CREATE INDEX IF NOT EXISTS ix_findings_tenant_remediation ON findings(org_id, entity_id, remediation_status);
-CREATE INDEX IF NOT EXISTS ix_findings_tenant_due ON findings(org_id, entity_id, due_date);
 
 -- Active resource inventory per platform plugin instance and evidence type
 -- (issue #216). Updated only on Complete collections so disappeared resources

@@ -1,0 +1,631 @@
+-- Authentic historical SQLite schema fixture: v7a (before attestation column)
+-- Source Git commit: be7fc545d382a0ad88b5e31412d8cfe96abd75a3
+-- Generated verbatim from schema.sql + integration_v2.sql + applied migrations at that revision.
+
+-- Embedded local SQLite schema for Sampati Community Edition
+-- Mirrors the 16-table multi-tenant & immutable data model with WAL and immutability triggers.
+
+CREATE TABLE IF NOT EXISTS organizations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    plan TEXT NOT NULL DEFAULT 'community',
+    edition TEXT NOT NULL DEFAULT 'ce',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS entities (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    industry TEXT NOT NULL DEFAULT 'Technology',
+    country TEXT NOT NULL DEFAULT 'IN',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(org_id, slug)
+);
+CREATE INDEX IF NOT EXISTS ix_entities_org_id ON entities(org_id);
+
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    default_entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'viewer',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sso_subject TEXT,
+    token_version INTEGER NOT NULL DEFAULT 0,
+    last_login_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_users_org_id ON users(org_id);
+
+CREATE TABLE IF NOT EXISTS encrypted_secrets (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    key_version TEXT NOT NULL,
+    ciphertext TEXT NOT NULL,
+    rotated_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_encrypted_secrets_tenant ON encrypted_secrets(org_id, entity_id);
+
+CREATE TABLE IF NOT EXISTS plugin_instances (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    plugin_id TEXT NOT NULL,
+    plugin_version TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    config TEXT NOT NULL DEFAULT '{}',
+    secret_refs TEXT NOT NULL DEFAULT '{}',
+    schedule_cron TEXT,
+    status TEXT NOT NULL DEFAULT 'configured',
+    last_error TEXT,
+    last_health_check_at TEXT,
+    last_collected_at TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_plugin_instances_tenant ON plugin_instances(org_id, entity_id);
+CREATE INDEX IF NOT EXISTS ix_plugin_instances_plugin_id ON plugin_instances(plugin_id);
+
+-- Immutable append-only evidence table (no ON DELETE SET NULL FK so PluginInstance deletes never trigger UPDATE).
+CREATE TABLE IF NOT EXISTS evidence (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    plugin_instance_id TEXT,
+    schema_version TEXT NOT NULL DEFAULT '1.0.0',
+    source_plugin_id TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    resource_name TEXT NOT NULL,
+    collection_status TEXT NOT NULL DEFAULT 'complete',
+    collection_error TEXT,
+    raw TEXT NOT NULL DEFAULT '{}',
+    normalized TEXT NOT NULL DEFAULT '{}',
+    content_hash TEXT NOT NULL,
+    supersedes_id TEXT REFERENCES evidence(id) ON DELETE SET NULL,
+    collected_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_tenant_type ON evidence(org_id, entity_id, evidence_type);
+CREATE INDEX IF NOT EXISTS ix_evidence_resource ON evidence(org_id, entity_id, resource_id);
+CREATE INDEX IF NOT EXISTS ix_evidence_collected_at ON evidence(collected_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
+BEFORE UPDATE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'evidence table is immutable and append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_delete
+BEFORE DELETE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'evidence table is immutable and append-only');
+END;
+
+CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    document_ref TEXT NOT NULL,
+    file_type TEXT NOT NULL DEFAULT 'pdf',
+    summary TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL,
+    submitted_by TEXT NOT NULL,
+    expires_at TEXT,
+    storage_key TEXT,
+    original_filename TEXT,
+    mime_type TEXT,
+    size_bytes INTEGER,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_control ON manual_evidence_uploads(org_id, entity_id, control_id);
+
+CREATE TABLE IF NOT EXISTS controls (
+    id TEXT PRIMARY KEY,
+    plugin_id TEXT NOT NULL,
+    control_id TEXT NOT NULL,
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    severity TEXT NOT NULL DEFAULT 'medium',
+    requires TEXT NOT NULL DEFAULT '[]',
+    max_evidence_age_hours INTEGER NOT NULL DEFAULT 168,
+    rule TEXT NOT NULL DEFAULT '{}',
+    manual_evidence TEXT,
+    citations TEXT NOT NULL DEFAULT '[]',
+    remediation TEXT NOT NULL,
+    owner_role_hint TEXT NOT NULL DEFAULT 'admin',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(framework, framework_version, control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_controls_framework ON controls(framework);
+
+CREATE TABLE IF NOT EXISTS findings (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL,
+    control_id TEXT NOT NULL,
+    control_title TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unknown',
+    reason TEXT NOT NULL,
+    remediation TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    details TEXT NOT NULL DEFAULT '{}',
+    owner_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    triage_note TEXT NOT NULL DEFAULT '',
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, framework, control_id, resource_id)
+);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_status ON findings(org_id, entity_id, status);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework ON findings(org_id, entity_id, framework);
+
+CREATE TABLE IF NOT EXISTS finding_history (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    finding_id TEXT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    previous_status TEXT,
+    new_status TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    actor_id TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_finding_history_finding ON finding_history(org_id, entity_id, finding_id);
+
+-- Daily per-framework posture, written after each evaluation. One row per tenant,
+-- framework and UTC day; a later evaluation on the same day replaces the row.
+CREATE TABLE IF NOT EXISTS posture_snapshots (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    snapshot_date TEXT NOT NULL,
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL,
+    control_count INTEGER NOT NULL DEFAULT 0,
+    pass_count INTEGER NOT NULL DEFAULT 0,
+    fail_count INTEGER NOT NULL DEFAULT 0,
+    partial_count INTEGER NOT NULL DEFAULT 0,
+    unknown_count INTEGER NOT NULL DEFAULT 0,
+    posture_score REAL NOT NULL DEFAULT 0,
+    recorded_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, framework, framework_version, snapshot_date)
+);
+CREATE INDEX IF NOT EXISTS ix_posture_snapshots_tenant_date ON posture_snapshots(org_id, entity_id, snapshot_date);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_audit_events_org_at ON audit_events(org_id, at);
+CREATE INDEX IF NOT EXISTS ix_audit_events_action ON audit_events(action);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
+BEFORE UPDATE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_delete
+BEFORE DELETE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
+END;
+
+CREATE TABLE IF NOT EXISTS exports (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT '{}',
+    format TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ready',
+    created_by TEXT NOT NULL,
+    checksum TEXT NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    content TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_exports_tenant ON exports(org_id, entity_id);
+
+CREATE TABLE IF NOT EXISTS job_runs (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    job_type TEXT NOT NULL,
+    target_id TEXT,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'queued',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    result_summary TEXT NOT NULL DEFAULT '{}',
+    error_message TEXT,
+    started_at TEXT,
+    finished_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_job_runs_tenant_status ON job_runs(org_id, entity_id, status);
+
+CREATE TABLE IF NOT EXISTS framework_chunks (
+    id TEXT PRIMARY KEY,
+    framework TEXT NOT NULL,
+    source TEXT NOT NULL,
+    clause TEXT NOT NULL,
+    text TEXT NOT NULL,
+    embedding_json TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_framework_chunks_framework ON framework_chunks(framework);
+
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    jti TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_revoked_tokens_org_id ON revoked_tokens(org_id);
+CREATE INDEX IF NOT EXISTS ix_revoked_tokens_expires_at ON revoked_tokens(expires_at);
+
+CREATE TABLE IF NOT EXISTS ai_provider_configs (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL UNIQUE REFERENCES organizations(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT 'none',
+    model TEXT NOT NULL DEFAULT '',
+    base_url TEXT NOT NULL DEFAULT '',
+    api_key_secret_id TEXT REFERENCES encrypted_secrets(id) ON DELETE SET NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS installed_plugins (
+    plugin_id TEXT PRIMARY KEY,
+    plugin_type TEXT NOT NULL,
+    dir_name TEXT NOT NULL UNIQUE,
+    source TEXT NOT NULL DEFAULT 'filesystem',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    version TEXT NOT NULL,
+    name TEXT NOT NULL,
+    installed_by TEXT NOT NULL,
+    installed_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    repository_url TEXT,
+    commit_sha TEXT,
+    artifact_sha256 TEXT,
+    manifest_sha256 TEXT,
+    verified_by TEXT,
+    verified_at TEXT
+);
+
+-- Marketplace versions revoked in the registry. Synced on every successful
+-- registry fetch and checked before collection, so an already-installed
+-- revoked version stops running, not just stops installing.
+CREATE TABLE IF NOT EXISTS revoked_plugin_versions (
+    plugin_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    notes TEXT,
+    synced_at TEXT NOT NULL,
+    PRIMARY KEY (plugin_id, version)
+);
+
+-- Common control layer: real controls defined once, framework requirements
+-- mapped to them. Additive only; framework rows in `controls`/`findings`
+-- remain the audit truth and keep their shape. Definitions and mappings are
+-- reference data synced from the bundled data files (source_bundle).
+CREATE TABLE IF NOT EXISTS common_controls (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    description TEXT NOT NULL,
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    test TEXT NOT NULL DEFAULT '{}',
+    manual_evidence TEXT,
+    owner_role_hint TEXT NOT NULL DEFAULT 'admin',
+    review_interval_days INTEGER NOT NULL DEFAULT 365,
+    version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_common_controls_category ON common_controls(category);
+
+CREATE TABLE IF NOT EXISTS control_mappings (
+    id TEXT PRIMARY KEY,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    mapping_type TEXT NOT NULL DEFAULT 'related',
+    delta TEXT,
+    confidence TEXT NOT NULL DEFAULT 'low',
+    review_status TEXT NOT NULL DEFAULT 'final',
+    source TEXT NOT NULL DEFAULT '',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(framework, framework_version, control_id, common_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_control ON control_mappings(framework, control_id);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_common ON control_mappings(common_control_id);
+
+-- One finding per tenant, common control and resource, mirroring `findings`
+-- but keyed by common control. Framework-row status derived from these is
+-- still materialised into `findings` so posture/exports keep working.
+CREATE TABLE IF NOT EXISTS common_control_findings (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    common_control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unknown',
+    reason TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    details TEXT NOT NULL DEFAULT '{}',
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, common_control_id, resource_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
+
+-- Plugin auto-mapping review queue: incoming plugin controls whose match
+-- against the common control catalogue is uncertain. Strong text matches
+-- also get a suggested `related` mapping (never auto-pass); weak/ambiguous
+-- matches get no mapping at all until a human resolves the queue entry.
+CREATE TABLE IF NOT EXISTS common_control_review_queue (
+    id TEXT PRIMARY KEY,
+    plugin_id TEXT NOT NULL,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    keywords TEXT NOT NULL DEFAULT '[]',
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    declared_common_control_id TEXT,
+    candidates TEXT NOT NULL DEFAULT '[]',
+    best_score REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT 'weak_match',
+    status TEXT NOT NULL DEFAULT 'pending',
+    resolved_common_control_id TEXT,
+    resolved_by TEXT,
+    resolved_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(plugin_id, framework, framework_version, control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_review_queue_status ON common_control_review_queue(status);
+
+-- Provenance/reuse ledger: which plugin brought (or later reused) each
+-- catalogue control, so a plugin's contributions can be audited and a
+-- second plugin needing the same control reuses it instead of duplicating.
+CREATE TABLE IF NOT EXISTS common_control_plugin_sources (
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    plugin_id TEXT NOT NULL,
+    source_control_id TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    PRIMARY KEY(common_control_id, plugin_id, source_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_plugin_sources_plugin ON common_control_plugin_sources(plugin_id);
+
+-- Citation architecture: framework metadata + clause citations.
+-- Sampati ships its own common-control wording plus factual citation IDs
+-- (for example ISO/IEC 27001:2022 A.5.15). verbatim_text is allowed only
+-- for public-domain / verified open-licence frameworks and is enforced in
+-- code (core::citation::validate_clause_text); proprietary frameworks are
+-- citation-only and customers use their own licensed copy.
+CREATE TABLE IF NOT EXISTS framework_metadata (
+    framework TEXT PRIMARY KEY,
+    pack TEXT,
+    standard_version TEXT NOT NULL,
+    last_reviewed_at TEXT,
+    official_source_url TEXT,
+    is_public_domain INTEGER NOT NULL DEFAULT 0,
+    license_type TEXT NOT NULL DEFAULT 'pending_verification',
+    tier TEXT NOT NULL DEFAULT 'ee',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS framework_clauses (
+    framework TEXT NOT NULL,
+    standard_version TEXT NOT NULL DEFAULT '',
+    clause_id TEXT NOT NULL,
+    verbatim_text TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(framework, standard_version, clause_id)
+);
+CREATE INDEX IF NOT EXISTS ix_framework_clauses_framework ON framework_clauses(framework);
+
+-- Logical control_clause_mappings: common_controls <-> framework clauses.
+-- Physically this is the existing control_mappings table (its control_id
+-- is the pack's clause citation); the view gives EE and future code one
+-- vocabulary without duplicating mapping data.
+CREATE VIEW IF NOT EXISTS control_clause_mappings AS
+SELECT
+    id,
+    pack,
+    framework,
+    framework_version,
+    control_id AS clause_id,
+    common_control_id,
+    mapping_type,
+    delta,
+    confidence,
+    source,
+    source_bundle,
+    created_at,
+    updated_at
+FROM control_mappings;
+
+-- Historical v2 migration: integration_v2.sql
+CREATE TABLE api_keys (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id),
+    entity_id TEXT NOT NULL REFERENCES entities(id),
+    name TEXT NOT NULL,
+    secret_digest BLOB NOT NULL,
+    scopes_json TEXT NOT NULL,
+    expires_at TEXT,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL,
+    created_by TEXT NOT NULL
+);
+CREATE INDEX ix_api_keys_tenant ON api_keys(org_id, entity_id, created_at);
+
+CREATE TABLE webhook_subscriptions (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id),
+    entity_id TEXT NOT NULL REFERENCES entities(id),
+    destination_url TEXT NOT NULL,
+    secret_id TEXT NOT NULL REFERENCES encrypted_secrets(id),
+    events_json TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX ix_webhook_subscriptions_tenant ON webhook_subscriptions(org_id, entity_id, enabled);
+
+CREATE TABLE webhook_events (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id),
+    entity_id TEXT NOT NULL REFERENCES entities(id),
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER trg_webhook_event_no_update BEFORE UPDATE ON webhook_events
+BEGIN
+    SELECT RAISE(ABORT, 'webhook event payload is immutable');
+END;
+
+CREATE TABLE webhook_deliveries (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES webhook_events(id),
+    subscription_id TEXT NOT NULL REFERENCES webhook_subscriptions(id),
+    status TEXT NOT NULL CHECK(status IN ('pending', 'leased', 'succeeded', 'failed', 'disabled')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TEXT NOT NULL,
+    lease_token TEXT,
+    lease_until TEXT,
+    finished_at TEXT,
+    UNIQUE(event_id, subscription_id)
+);
+CREATE INDEX ix_webhook_deliveries_due ON webhook_deliveries(status, next_attempt_at, lease_until);
+
+CREATE TABLE webhook_attempts (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES webhook_deliveries(id),
+    attempt_number INTEGER NOT NULL,
+    attempted_at TEXT NOT NULL,
+    http_status INTEGER,
+    outcome TEXT NOT NULL,
+    UNIQUE(delivery_id, attempt_number)
+);
+CREATE INDEX ix_webhook_attempts_delivery ON webhook_attempts(delivery_id, attempt_number);
+
+CREATE TRIGGER trg_webhook_event_fanout AFTER INSERT ON webhook_events
+BEGIN
+    INSERT INTO webhook_deliveries (id, event_id, subscription_id, status, next_attempt_at)
+    SELECT lower(hex(randomblob(16))), NEW.id, s.id, 'pending', NEW.created_at
+    FROM webhook_subscriptions AS s
+    WHERE s.org_id = NEW.org_id AND s.entity_id = NEW.entity_id AND s.enabled = 1
+      AND EXISTS (SELECT 1 FROM json_each(s.events_json) WHERE value = NEW.event_type);
+END;
+
+CREATE TRIGGER trg_webhook_evidence AFTER INSERT ON evidence
+BEGIN
+    INSERT INTO webhook_events (id, org_id, entity_id, event_type, payload_json, created_at)
+    SELECT x.id, NEW.org_id, NEW.entity_id, 'evidence.collected',
+        json_object('id', x.id, 'type', 'evidence.collected', 'created_at', NEW.created_at, 'data', json_object('evidence_id', NEW.id, 'evidence_type', NEW.evidence_type, 'collection_status', NEW.collection_status, 'collected_at', NEW.collected_at)), NEW.created_at
+    FROM (SELECT lower(hex(randomblob(16))) AS id) AS x;
+END;
+
+CREATE TRIGGER trg_webhook_finding AFTER INSERT ON findings
+BEGIN
+    INSERT INTO webhook_events (id, org_id, entity_id, event_type, payload_json, created_at)
+    SELECT x.id, NEW.org_id, NEW.entity_id, 'finding.created',
+        json_object('id', x.id, 'type', 'finding.created', 'created_at', NEW.created_at, 'data', json_object('finding_id', NEW.id, 'framework', NEW.framework, 'control_id', NEW.control_id, 'status', NEW.status, 'severity', NEW.severity)), NEW.created_at
+    FROM (SELECT lower(hex(randomblob(16))) AS id) AS x;
+END;
+
+CREATE TRIGGER trg_webhook_posture_insert AFTER INSERT ON posture_snapshots
+WHEN COALESCE((SELECT json_array(control_count, pass_count, fail_count, partial_count, unknown_count)
+    FROM posture_snapshots WHERE org_id = NEW.org_id AND entity_id = NEW.entity_id
+      AND framework = NEW.framework AND framework_version = NEW.framework_version
+      AND snapshot_date < NEW.snapshot_date ORDER BY snapshot_date DESC LIMIT 1), '')
+    != json_array(NEW.control_count, NEW.pass_count, NEW.fail_count, NEW.partial_count, NEW.unknown_count)
+BEGIN
+    INSERT INTO webhook_events (id, org_id, entity_id, event_type, payload_json, created_at)
+    SELECT x.id, NEW.org_id, NEW.entity_id, 'posture.changed',
+        json_object('id', x.id, 'type', 'posture.changed', 'created_at', NEW.recorded_at, 'data', json_object('framework', NEW.framework, 'framework_version', NEW.framework_version, 'control_count', NEW.control_count, 'pass_count', NEW.pass_count, 'fail_count', NEW.fail_count, 'partial_count', NEW.partial_count, 'unknown_count', NEW.unknown_count, 'posture_score', NEW.posture_score)), NEW.recorded_at
+    FROM (SELECT lower(hex(randomblob(16))) AS id) AS x;
+END;
+
+CREATE TRIGGER trg_webhook_posture_update AFTER UPDATE ON posture_snapshots
+WHEN OLD.control_count != NEW.control_count OR OLD.pass_count != NEW.pass_count
+  OR OLD.fail_count != NEW.fail_count OR OLD.partial_count != NEW.partial_count
+  OR OLD.unknown_count != NEW.unknown_count
+BEGIN
+    INSERT INTO webhook_events (id, org_id, entity_id, event_type, payload_json, created_at)
+    SELECT x.id, NEW.org_id, NEW.entity_id, 'posture.changed',
+        json_object('id', x.id, 'type', 'posture.changed', 'created_at', NEW.recorded_at, 'data', json_object('framework', NEW.framework, 'framework_version', NEW.framework_version, 'control_count', NEW.control_count, 'pass_count', NEW.pass_count, 'fail_count', NEW.fail_count, 'partial_count', NEW.partial_count, 'unknown_count', NEW.unknown_count, 'posture_score', NEW.posture_score)), NEW.recorded_at
+    FROM (SELECT lower(hex(randomblob(16))) AS id) AS x;
+END;
+
+CREATE TRIGGER trg_webhook_posture_delete AFTER DELETE ON posture_snapshots
+BEGIN
+    INSERT INTO webhook_events (id, org_id, entity_id, event_type, payload_json, created_at)
+    SELECT x.id, OLD.org_id, OLD.entity_id, 'posture.changed',
+        json_object('id', x.id, 'type', 'posture.changed', 'created_at', x.at,
+            'data', json_object('framework', OLD.framework,
+                'framework_version', OLD.framework_version, 'removed', 1)), x.at
+    FROM (SELECT lower(hex(randomblob(16))) AS id,
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS x;
+END;
+
+-- Historical v3 migration: manual_evidence_uploads.common_control_id
+ALTER TABLE manual_evidence_uploads ADD COLUMN common_control_id TEXT;
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_common
+    ON manual_evidence_uploads(org_id, entity_id, common_control_id);
+
+PRAGMA user_version = 7;
