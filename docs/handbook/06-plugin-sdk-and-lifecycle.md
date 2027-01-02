@@ -14,9 +14,9 @@ Sampati plugins live outside the core repository and are authored with the MIT-l
 4. When invoking `health_check`, `collect`, or `evaluate_check`, `SubprocessPluginExecutor` spawns the plugin command in `plugin_dir` using `env_clear()` (only `PATH` and `NODE_PATH` retained, plus proxy/scratch variables), sends one JSON `ProtocolRequest` on `stdin`, enforces a 30-second timeout with process-group cleanup, and parses one JSON `ProtocolResponse` from `stdout`.
 5. Decrypted secrets are passed only for the target `TenantScope` in ephemeral stdin JSON. On Linux (Landlock ABI 4+, kernel 6.7+) the plugin is OS-confined: it can read only its own directory and system runtime files, write only to a private scratch directory, and reach the network only through an egress proxy to its manifest-declared `allowed_hosts` on port 443, under CPU/memory/output limits; without Landlock network rules execution is refused. Declared permissions must be read-only. On macOS/Windows native installs there is no OS sandbox yet. Full boundary and `allowed_hosts` migration note: [`../plugin-isolation.md`](../plugin-isolation.md).
 
-## 58 verified plugins
+## 55+ verified plugins
 
-**58 verified plugins** — the official plugins maintained in the [Sampati-Plugins](https://github.com/Sampati-Plugins) organisation. Plugins published outside that organisation are unverified until maintainer review. "Verified" means official and maintained by VayuX Systems; it does not mean every plugin has been tested against a live vendor account. Install them from the marketplace where listed, or as a package from the Plugins page; each plugin repository documents its own setup and least-privilege credentials.
+**55+ verified plugins** — the official plugins maintained in the [Sampati-Plugins](https://github.com/Sampati-Plugins) organisation. Plugins published outside that organisation are unverified until maintainer review. "Verified" means official and maintained by VayuX Systems; it does not mean every plugin has been tested against a live vendor account. Install them from the marketplace where listed, or as a package from the Plugins page; each plugin repository documents its own setup and least-privilege credentials.
 
 ## Persistent UI Installation & Community Marketplace
 
