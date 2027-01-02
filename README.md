@@ -51,6 +51,10 @@ Captured from the built-in Demo workspace with fictional sample data.
 ![Sampati Exports page with PDF, CSV and JSON report preview and history](docs/images/exports.png)
 *Exports — framework and status scope selection, live pre-export preview, one-click PDF/CSV/JSON downloads and checksum-verified export history.*
 
+## 58 verified plugins
+
+**58 verified plugins** — the official plugins maintained in the [Sampati-Plugins](https://github.com/Sampati-Plugins) organisation. Plugins published outside that organisation are unverified until maintainer review. "Verified" means official and maintained by VayuX Systems; it does not mean every plugin has been tested against a live vendor account. They cover cloud and infrastructure, identity and access, developer tools and CI/CD, security, observability, CRM and support, payments and billing, productivity, communications, and accounting — including India tools such as Tally, Razorpay, MSG91, and Zoho. Every verified plugin is read-only: it collects evidence from a platform and never changes settings on it. Browse the full list by category in the [Sampati-Plugins organisation](https://github.com/Sampati-Plugins).
+
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 
 ---
@@ -60,6 +64,7 @@ Captured from the built-in Demo workspace with fictional sample data.
 | Repository | License | Purpose |
 |---|---|---|
 | **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, single local admin auth (multi-user roles are Enterprise Edition), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| [`Sampati-Plugins`](https://github.com/Sampati-Plugins) | **MIT** | 58 verified plugins — the official read-only evidence collectors for Sampati, from AWS, GitHub, Google Workspace, and Microsoft 365 to Tally, Razorpay, MSG91, and Zoho. Plugins published outside that organisation are unverified until maintainer review. |
 | [`sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `Sampati-EE` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 

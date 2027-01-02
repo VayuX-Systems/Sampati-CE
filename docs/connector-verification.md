@@ -1,7 +1,14 @@
 # Official connector verification
 
-What "verified" means in the marketplace, and the review record for the eight
-official (first-party) connectors.
+What "verified" means, and the review record for the first eight official
+connectors.
+
+**58 verified plugins** — the official plugins maintained in the [Sampati-Plugins](https://github.com/Sampati-Plugins) organisation. Plugins published outside that organisation are unverified until maintainer review. "Verified" means official and maintained by VayuX Systems; it does not mean every plugin has been tested against a live vendor account.
+
+The marketplace badge is narrower than that: it is a per-version review
+record in the registry, described below. A plugin can be one of the 58
+verified (official) plugins before its exact version carries that
+marketplace review record.
 
 ## What verified means
 
